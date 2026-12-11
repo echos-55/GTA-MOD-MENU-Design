@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>EchosHud</RootNamespace>
+    <AssemblyName>ECHOS</AssemblyName>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+
+    <Product>ECHOS</Product>
+    <Description>ECHOS – Einzelspieler-Menü (eigenständige Oberfläche, keine Online-Funktionen)</Description>
+    <Version>4.0.0</Version>
+
+    <!-- Eigenständige Einzeldatei: keine .NET-Installation auf dem Zielrechner nötig -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+
+    <!-- Keine PDB / keine lokalen Build-Pfade in der Ausgabe -->
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=.</PathMap>
+    <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
+    <!-- Keine Doku-XML-Dateien der Pakete in die Ausgabe kopieren -->
+    <AllowedReferenceRelatedFileExtensions>none</AllowedReferenceRelatedFileExtensions>
+  </PropertyGroup>
+
+  <!-- Nur die WinForms-Variante von WebView2 wird gebraucht; WPF-Referenz entfernen (vermeidet MSB3277) -->
+  <Target Name="RemoveWebView2Wpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Die Oberfläche (Einzelspieler-Menü nach Video-Vorlage) wird in die .exe eingebettet.
+         Frühere Versionen bleiben unverändert im Projekt: ui/echos-hud.html, ui/echos-trainer.html -->
+    <EmbeddedResource Include="..\ui\echos-menu.html" LogicalName="ui.html" />
+  </ItemGroup>
+
+</Project>

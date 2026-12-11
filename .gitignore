@@ -1,0 +1,12 @@
+# .NET Build-Ausgaben
+desktop/bin/
+desktop/obj/
+desktop/dist/
+
+# Visual Studio / Rider
+.vs/
+*.user
+
+# Betriebssystem
+Thumbs.db
+.DS_Store

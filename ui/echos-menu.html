@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECHOS – Einzelspieler-Menü</title>
+<!--
+  ECHOS Einzelspieler-Menü (reine Oberfläche, keine Verbindung zum Spiel)
+  Struktur angelehnt an eine Video-Vorlage; nur Einzelspieler-Funktionen.
+  Herkunft der Optionen im Code markiert:  [video] = aus der Vorlage,  [echo] = aus overlay/src,  [neu] = ergänzt
+-->
+<style>
+  :root{
+    --accent:#7C3AED; --accent-rgb:124,58,237; --accent-2:#A78BFA;
+    --glass-a:.85; --glass:rgba(13,13,18,var(--glass-a)); --card:rgba(28,28,36,.6);
+    --line:rgba(255,255,255,.06); --line-2:rgba(255,255,255,.09);
+    --text:#ECEAF4; --muted:#8E8C9E; --dim:#5F5E6E;
+    --ok:#22D3A6; --warn:#F5B84B; --hp:#22D3A6; --ar:#38BDF8;
+    --font:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+    --mono:"JetBrains Mono","Cascadia Mono","Consolas",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:var(--font);color:var(--text);background:#060609;overflow:hidden;-webkit-font-smoothing:antialiased;font-size:13px}
+  button,input{font:inherit;color:inherit;background:none;border:0}
+  button{cursor:pointer}
+  button:focus-visible,input:focus-visible{outline:2px solid rgba(var(--accent-rgb),.8);outline-offset:2px}
+  .bg{position:fixed;inset:0;pointer-events:none;background:
+      radial-gradient(600px 420px at 18% 22%, rgba(var(--accent-rgb),.28), transparent 70%),
+      radial-gradient(520px 380px at 82% 78%, rgba(56,72,190,.20), transparent 70%),
+      linear-gradient(180deg,#07070B,#050507)}
+  .bg::after{content:"";position:absolute;inset:0;opacity:.35;background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1px);background-size:22px 22px}
+
+  .app{position:absolute;left:50%;top:50%;display:flex;gap:12px;transform-origin:center;transform:translate(-50%,-50%)}
+  .glass{position:relative;background:var(--glass);border:1px solid var(--line);border-radius:20px;
+    backdrop-filter:blur(26px) saturate(140%);-webkit-backdrop-filter:blur(26px) saturate(140%);
+    box-shadow:0 40px 90px -30px rgba(0,0,0,.85),0 12px 30px -12px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.07)}
+  .glass::before{content:"";position:absolute;top:0;left:28px;right:28px;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent)}
+
+  /* ---------- Fenster ---------- */
+  .window{width:950px;height:650px;display:grid;grid-template-columns:240px 1fr;overflow:hidden}
+  .sidebar{display:flex;flex-direction:column;padding:22px 16px 16px;border-right:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.02),rgba(255,255,255,0))}
+  .brand{display:flex;align-items:center;gap:11px;padding:2px 8px 16px}
+  .brand-logo{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(140deg,rgba(var(--accent-rgb),.95),rgba(var(--accent-rgb),.45));
+    box-shadow:0 8px 22px -8px rgba(var(--accent-rgb),.9),inset 0 1px 0 rgba(255,255,255,.25)}
+  .wordmark{font-weight:800;font-size:19px;letter-spacing:.32em;line-height:1;background:linear-gradient(90deg,#fff 10%,var(--accent-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .brand-sub{font-size:10.5px;color:var(--muted);margin-top:5px;letter-spacing:.04em}
+  .nav-label{font-size:10px;font-weight:600;letter-spacing:.16em;color:var(--dim);padding:10px 10px 7px;text-transform:uppercase}
+  .nav{display:flex;flex-direction:column;gap:3px}
+  .nav-item{display:flex;align-items:center;gap:11px;height:38px;padding:0 14px;border-radius:999px;color:var(--muted);font-weight:500;font-size:13.5px;transition:background .18s,color .18s,box-shadow .18s;width:100%}
+  .nav-item svg{width:17px;height:17px;flex:none;opacity:.85}
+  .nav-item:hover{background:rgba(255,255,255,.045);color:var(--text)}
+  .nav-item[aria-current="page"]{color:#fff;background:linear-gradient(135deg,rgba(var(--accent-rgb),.92),rgba(var(--accent-rgb),.58));box-shadow:0 10px 24px -10px rgba(var(--accent-rgb),.95),inset 0 1px 0 rgba(255,255,255,.22)}
+  .nav-badge{margin-left:auto;font-size:10px;font-family:var(--mono);padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--muted)}
+  .nav-badge:empty{display:none}
+  .nav-item[aria-current="page"] .nav-badge{background:rgba(255,255,255,.18);color:#fff}
+  .side-foot{margin-top:auto}
+  .status-card{border:1px solid var(--line);background:rgba(28,28,36,.45);border-radius:14px;padding:12px 13px;display:flex;flex-direction:column;gap:9px}
+  .sc-row{display:flex;align-items:center;gap:8px;font-size:12px}
+  .sc-row.muted{color:var(--muted);font-size:11.5px}
+  .sc-ver{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--dim)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--dim);flex:none}
+  .dot.ok{background:var(--ok);box-shadow:0 0 0 3px rgba(34,211,166,.15)}
+  kbd{font-family:var(--mono);font-size:10px;padding:2px 6px;border-radius:6px;border:1px solid var(--line-2);background:rgba(255,255,255,.05);color:var(--text);margin-left:auto}
+
+  .window > *{min-height:0}
+  .main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;position:relative}
+  .sidebar{min-height:0;overflow:hidden}
+  .head{display:flex;align-items:center;justify-content:space-between;padding:20px 22px 14px}
+  .head h1{font-size:20px;font-weight:700;letter-spacing:-.01em}
+  .head p{font-size:12px;color:var(--muted);margin-top:3px}
+  .head-right{display:flex;align-items:center;gap:12px}
+  .chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 11px;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.06em;border:1px solid var(--line-2);background:rgba(255,255,255,.04);color:var(--muted);white-space:nowrap}
+  .chip.accent{border-color:rgba(var(--accent-rgb),.45);background:rgba(var(--accent-rgb),.14);color:#DDD3FF}
+  .chip.ok{border-color:rgba(34,211,166,.4);background:rgba(34,211,166,.1);color:#9FF2DA}
+  .winbtns{display:flex;gap:7px}
+  .winbtns button{width:28px;height:28px;border-radius:999px;display:grid;place-items:center;color:var(--muted);border:1px solid var(--line);background:rgba(255,255,255,.03);transition:.15s}
+  .winbtns button:hover{background:rgba(255,255,255,.08);color:#fff}
+  .winbtns button.close:hover{background:rgba(239,68,68,.22);border-color:rgba(239,68,68,.4)}
+
+  .tabs{display:flex;gap:2px;margin:0 22px;padding:4px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.025)}
+  .tab{flex:1;height:30px;border-radius:999px;font-size:12.5px;font-weight:500;color:var(--muted);white-space:nowrap;padding:0 8px;transition:.16s}
+  .tab:hover{color:var(--text);background:rgba(255,255,255,.04)}
+  .tab[aria-selected="true"]{color:#fff;background:rgba(var(--accent-rgb),.2);box-shadow:inset 0 0 0 1px rgba(var(--accent-rgb),.5),0 6px 16px -8px rgba(var(--accent-rgb),.8)}
+
+  .content{flex:1;overflow:auto;padding:16px 22px 18px;display:grid;grid-template-columns:1fr 1fr;gap:14px;align-content:start}
+  .content::-webkit-scrollbar,.list::-webkit-scrollbar,.log ul::-webkit-scrollbar{width:8px}
+  .content::-webkit-scrollbar-thumb,.list::-webkit-scrollbar-thumb,.log ul::-webkit-scrollbar-thumb{background:rgba(255,255,255,.08);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+  .col{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 14px 8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
+  .card-head{display:flex;align-items:center;gap:8px;height:36px}
+  .card-head::before{content:"";width:3px;height:12px;border-radius:3px;background:var(--accent);box-shadow:0 0 10px rgba(var(--accent-rgb),.8)}
+  .card-title{font-size:10.5px;font-weight:700;letter-spacing:.15em;color:#BDB9CF;text-transform:uppercase}
+  .card-count{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--dim)}
+
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px;border-top:1px solid rgba(255,255,255,.035);transition:opacity .2s}
+  .row-label{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row-ctrl{display:flex;align-items:center;gap:8px;position:relative;flex:none}
+  .row.is-disabled{opacity:.38;pointer-events:none}
+  .row.stack{flex-direction:column;align-items:stretch;padding:8px 0;gap:8px}
+  .row.stack .row-ctrl{flex:auto}
+  .row.stack .row-ctrl > *{flex:1;min-width:0}
+  .row.stack .row-ctrl > .kb{flex:none}
+
+  .sw{width:34px;height:20px;border-radius:999px;position:relative;flex:none;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.08);transition:background .2s,border-color .2s,box-shadow .2s}
+  .sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#C9C6D6;box-shadow:0 1px 3px rgba(0,0,0,.5);transition:transform .22s cubic-bezier(.3,.7,.3,1.2),background .2s}
+  .sw:hover{border-color:rgba(255,255,255,.16)}
+  .sw[aria-checked="true"]{background:var(--accent);border-color:rgba(255,255,255,.18);box-shadow:0 0 14px -2px rgba(var(--accent-rgb),.8)}
+  .sw[aria-checked="true"]::after{transform:translateX(14px);background:#fff}
+
+  /* Tastenbelegung */
+  .kb{height:22px;min-width:52px;padding:0 7px;border-radius:7px;border:1px solid var(--line-2);background:rgba(255,255,255,.035);font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;color:var(--dim);
+    display:inline-flex;align-items:center;justify-content:center;gap:5px;transition:.15s;white-space:nowrap}
+  .kb::before{content:"";width:9px;height:7px;border:1px solid currentColor;border-radius:2px;opacity:.7}
+  .kb:hover{color:var(--text);border-color:rgba(255,255,255,.18)}
+  .kb.set{color:#E2D9FF;border-color:rgba(var(--accent-rgb),.45);background:rgba(var(--accent-rgb),.14)}
+  .kb.capture{color:#fff;border-color:var(--warn);background:rgba(245,184,75,.14);animation:blinkb 1s infinite}
+  @keyframes blinkb{50%{border-color:rgba(245,184,75,.3)}}
+
+  .dd-btn{height:28px;min-width:150px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 10px 0 13px;border-radius:999px;font-size:12.5px;border:1px solid var(--line-2);background:rgba(255,255,255,.04);transition:.15s}
+  .row.stack .dd-btn{width:100%}
+  .dd-btn:hover{background:rgba(255,255,255,.07)}
+  .dd-btn[aria-expanded="true"]{border-color:rgba(var(--accent-rgb),.6);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.15)}
+  .dd-btn svg{opacity:.6;transition:transform .2s}
+  .dd-btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+  .dd-menu{position:absolute;right:0;top:calc(100% + 6px);min-width:100%;z-index:30;padding:4px;border-radius:12px;background:#15151C;border:1px solid var(--line-2);box-shadow:0 18px 40px -12px rgba(0,0,0,.8);display:none;max-height:240px;overflow:auto}
+  .dd-menu.up{top:auto;bottom:calc(100% + 6px)}
+  .dd-menu.open{display:block;animation:pop .14s ease-out}
+  @keyframes pop{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+  .dd-opt{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;height:30px;padding:0 10px;border-radius:8px;font-size:12.5px;color:var(--muted);text-align:left;white-space:nowrap}
+  .dd-opt:hover,.dd-opt:focus-visible{background:rgba(255,255,255,.06);color:#fff;outline:none}
+  .dd-opt[aria-selected="true"]{color:#fff;background:rgba(var(--accent-rgb),.18)}
+  .dd-opt[aria-selected="true"]::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent-2)}
+
+  .slider{display:flex;align-items:center;gap:10px}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:112px;height:4px;border-radius:4px;cursor:pointer;background:linear-gradient(90deg,var(--accent) var(--p,50%),rgba(255,255,255,.1) var(--p,50%))}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(var(--accent-rgb),.55),0 2px 6px rgba(0,0,0,.5);transition:box-shadow .15s}
+  input[type=range]:hover::-webkit-slider-thumb{box-shadow:0 0 0 5px rgba(var(--accent-rgb),.45),0 2px 6px rgba(0,0,0,.5)}
+  .val{font-family:var(--mono);font-size:11px;min-width:48px;text-align:center;padding:3px 0;border-radius:7px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:#DCD8EA}
+
+  .text-in{height:30px;width:100%;border-radius:10px;border:1px solid var(--line-2);background:rgba(255,255,255,.03);padding:0 12px;font-size:12.5px;outline:none;transition:border-color .15s;min-width:0}
+  .text-in::placeholder{color:var(--dim)}
+  .text-in:focus{border-color:rgba(var(--accent-rgb),.6);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.12)}
+  .text-in.plate{font-family:var(--mono);text-transform:uppercase;letter-spacing:.18em;text-align:center;font-weight:600}
+  .text-in.code{font-family:var(--mono);font-size:11px}
+  .search-wrap{position:relative}
+  .search-wrap svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--dim);pointer-events:none}
+  .search-wrap .text-in{padding-left:32px}
+  .inline{display:flex;gap:8px;align-items:center}
+  .inline .text-in{flex:1}
+
+  .cchip{width:18px;height:18px;border-radius:50%;flex:none;background:var(--c);box-shadow:0 0 0 2px rgba(255,255,255,.12),0 0 10px -2px var(--c);transition:transform .15s}
+  .cchip:hover{transform:scale(1.12)}
+  .cpop{position:absolute;right:0;top:calc(100% + 6px);z-index:30;padding:10px;border-radius:12px;background:#15151C;border:1px solid var(--line-2);box-shadow:0 18px 40px -12px rgba(0,0,0,.8);display:none;width:162px}
+  .cpop.up{top:auto;bottom:calc(100% + 6px)}
+  .cpop.open{display:block;animation:pop .14s ease-out}
+  .cpop-grid{display:grid;grid-template-columns:repeat(5,22px);gap:7px}
+  .csw{width:22px;height:22px;border-radius:7px;background:var(--c);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+  .csw[aria-selected="true"]{box-shadow:0 0 0 2px #15151C,0 0 0 4px #fff}
+  .cpop-custom{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+  .cpop-custom input{width:26px;height:22px;padding:0;cursor:pointer;margin-left:auto}
+  .cpop-hex{font-family:var(--mono);font-size:11px;color:#DCD8EA}
+  .swatches{display:flex;gap:8px}
+  .swatches .csw{width:24px;height:24px;border-radius:50%}
+
+  .btn{height:34px;padding:0 16px;border-radius:999px;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:9px;transition:.16s;white-space:nowrap}
+  .btn.ghost{border:1px solid var(--line-2);background:rgba(255,255,255,.03);color:var(--muted)}
+  .btn.ghost:hover{color:#fff;background:rgba(255,255,255,.07)}
+  .btn.primary{color:#fff;background:linear-gradient(135deg,var(--accent),rgba(var(--accent-rgb),.7));box-shadow:0 10px 22px -10px rgba(var(--accent-rgb),1),inset 0 1px 0 rgba(255,255,255,.25)}
+  .btn.primary:hover{filter:brightness(1.12)}
+  .btn.primary kbd{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.2);margin:0}
+  .btn.danger{border:1px solid rgba(244,63,94,.35);background:rgba(244,63,94,.1);color:#FDA4AF}
+  .btn.danger:hover{background:rgba(244,63,94,.18)}
+  .btn.sm{height:28px;padding:0 12px;font-size:12px;font-weight:500}
+  .btn.block{width:100%}
+  .btn:active{transform:translateY(1px)}
+  .btn-row{display:flex;flex-wrap:wrap;gap:8px}
+  .act-row{display:flex;gap:8px;align-items:center;width:100%}
+  .act-row .btn{flex:1;height:32px}
+  .note{font-size:11.5px;color:var(--muted);line-height:1.5;padding:8px 0 6px}
+  .kv{padding:2px 0 4px}
+  .kv-row{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:6px 0;border-top:1px solid rgba(255,255,255,.035)}
+  .kv-row:first-child{border-top:0}
+  .kv-row span:first-child{color:var(--muted)}
+  .kv-row span:last-child{font-family:var(--mono);color:#DCD8EA;font-size:11.5px;text-align:right}
+  .kv-empty{font-size:12px;color:var(--dim);padding:8px 0}
+
+  /* Listen */
+  .list{max-height:250px;overflow:auto;display:flex;flex-direction:column;gap:4px;padding-right:4px}
+  .li{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px 0 12px;border-radius:10px;border:1px solid transparent;font-size:12.5px;color:var(--muted);text-align:left;transition:.12s;flex:none}
+  .li:hover{background:rgba(255,255,255,.04);color:#fff}
+  .li[aria-pressed="true"]{color:#fff;background:rgba(var(--accent-rgb),.16);border-color:rgba(var(--accent-rgb),.45)}
+  .li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .li em{font-style:normal;font-size:10px;font-family:var(--mono);padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.06);color:var(--muted);flex:none}
+  .li em.ok{background:rgba(34,211,166,.12);color:#9FF2DA}
+  .li em.acc{background:rgba(var(--accent-rgb),.2);color:#E2D9FF}
+  .list-empty{font-size:12px;color:var(--dim);padding:10px 2px}
+
+  .stars{display:flex;gap:4px}
+  .star{width:22px;height:22px;display:grid;place-items:center;color:rgba(255,255,255,.18);transition:color .15s,transform .15s}
+  .star:hover{transform:scale(1.12)}
+  .star.on{color:var(--warn);filter:drop-shadow(0 0 6px rgba(245,184,75,.55))}
+
+  .foot{display:flex;align-items:center;justify-content:space-between;height:60px;padding:0 22px;border-top:1px solid var(--line)}
+  .foot-btns{display:flex;gap:8px}
+  .dirty{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+  .dirty .dot{background:var(--ok)}
+  .dirty.on .dot{background:var(--warn);box-shadow:0 0 0 3px rgba(245,184,75,.15)}
+  .dirty.on{color:#E8D9B5}
+
+  .toasts{position:absolute;left:50%;bottom:72px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:50;pointer-events:none}
+  .toast{padding:9px 15px;border-radius:999px;font-size:12px;background:rgba(22,22,30,.96);border:1px solid var(--line-2);box-shadow:0 14px 30px -10px rgba(0,0,0,.8);display:flex;align-items:center;gap:8px;animation:toast .25s ease-out;white-space:nowrap}
+  .toast .dot{background:var(--accent-2)}
+  @keyframes toast{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* ---------- Status-Panel ---------- */
+  .side{width:320px;height:650px;display:flex;flex-direction:column;padding:16px;gap:12px;overflow:hidden}
+  .app.undocked .side{display:none}
+  .sp-head{display:flex;align-items:center;justify-content:space-between;height:28px}
+  .sp-title{font-size:11px;font-weight:700;letter-spacing:.17em;color:#CFCAE2}
+  .sp-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 13px}
+  .sp-label{font-size:9.5px;letter-spacing:.15em;color:var(--dim);font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between}
+  .player{display:flex;align-items:center;gap:11px;margin-bottom:10px}
+  .avatar{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(140deg,rgba(var(--accent-rgb),.5),rgba(var(--accent-rgb),.15));border:1px solid rgba(var(--accent-rgb),.4)}
+  .player b{display:block;font-size:13px}
+  .player small{color:var(--muted);font-size:11px}
+  .bar{margin-top:8px}
+  .bar-top{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:5px}
+  .bar-top span:last-child{font-family:var(--mono);color:#DCD8EA}
+  .bar-track{height:6px;border-radius:6px;background:rgba(255,255,255,.07);overflow:hidden}
+  .bar-fill{height:100%;border-radius:6px;transition:width .35s ease}
+  .bar-fill.hp{background:linear-gradient(90deg,#16A37F,var(--hp));box-shadow:0 0 10px -2px var(--hp)}
+  .bar-fill.ar{background:linear-gradient(90deg,#1D7FB8,var(--ar));box-shadow:0 0 10px -2px var(--ar)}
+  .god .bar-fill.hp{background:linear-gradient(90deg,var(--accent),var(--accent-2));box-shadow:0 0 12px -1px var(--accent)}
+  .sp-stars{display:flex;gap:3px;margin-top:10px;align-items:center}
+  .sp-stars span{color:rgba(255,255,255,.15);font-size:13px}
+  .sp-stars span.on{color:var(--warn)}
+  .sp-stars em{margin-left:auto;font-style:normal;font-size:10.5px;color:var(--muted)}
+  .world{display:flex;align-items:center;gap:12px}
+  .clock{font-family:var(--mono);font-size:26px;font-weight:600;letter-spacing:.02em}
+  .world-meta{margin-left:auto;text-align:right;font-size:11.5px;color:var(--muted);line-height:1.5}
+  .world-meta b{color:var(--text);font-weight:600;display:block}
+  .active-list{display:flex;flex-wrap:wrap;gap:5px;min-height:24px;max-height:52px;overflow:hidden}
+  .tag{font-size:10.5px;padding:4px 8px;border-radius:999px;background:rgba(var(--accent-rgb),.16);border:1px solid rgba(var(--accent-rgb),.35);color:#E2D9FF}
+  .empty-tag{font-size:11.5px;color:var(--dim)}
+  .binds{display:flex;flex-direction:column;gap:5px;max-height:84px;overflow:hidden}
+  .binds div{display:flex;justify-content:space-between;font-size:11.5px;color:#D6D2E4}
+  .binds kbd{margin:0}
+  .log{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+  .log ul{list-style:none;display:flex;flex-direction:column;gap:7px;overflow:auto}
+  .log li{display:flex;gap:9px;font-size:11.5px;color:#D6D2E4;animation:toast .25s ease-out}
+  .log li time{font-family:var(--mono);font-size:10.5px;color:var(--dim);flex:none;padding-top:1px}
+  .sp-note{font-size:10.5px;color:var(--dim);text-align:center;line-height:1.4}
+
+  .watermark{position:fixed;left:14px;top:12px;z-index:60;display:none;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.08em;
+    background:rgba(13,13,18,.8);border:1px solid var(--line-2);color:#DDD3FF;backdrop-filter:blur(10px)}
+  .watermark.on{display:flex}
+  .watermark span{color:var(--muted);font-family:var(--mono);font-weight:500;letter-spacing:0}
+
+  .intro{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:rgba(6,6,9,.82);backdrop-filter:blur(6px);animation:introOut .45s ease 1.25s forwards}
+  .intro .wordmark{font-size:40px}
+  .intro p{text-align:center;color:var(--muted);font-size:12px;letter-spacing:.2em;margin-top:12px}
+  @keyframes introOut{to{opacity:0;visibility:hidden}}
+
+  body.reduce *{animation:none!important;transition:none!important}
+  body.reduce .intro{display:none}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.intro{display:none}}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<div class="watermark" id="watermark">ECHOS <span id="wmText"></span></div>
+
+<div class="app" id="app">
+  <section class="window glass" aria-label="ECHOS Einzelspieler-Menü">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 16 0"/><path d="M8 12a4 4 0 0 1 8 0"/><circle cx="12" cy="12" r="1.2" fill="#fff"/><path d="M4 16h16"/></svg>
+        </div>
+        <div><div class="wordmark">ECHOS</div><div class="brand-sub">Einzelspieler-Menü</div></div>
+      </div>
+      <nav id="nav" aria-label="Bereiche"></nav>
+      <div class="side-foot">
+        <div class="status-card">
+          <div class="sc-row"><span class="dot ok"></span><span>Story-Modus</span><span class="sc-ver">v4.0.0</span></div>
+          <div class="sc-row muted">Menü-Umfang <span id="sideScope" style="margin-left:auto;color:var(--text)">Voll</span></div>
+          <div class="sc-row muted">Menü-Taste <kbd id="sideKey">F3</kbd></div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="head">
+        <div><h1 id="viewTitle"></h1><p id="viewSub"></p></div>
+        <div class="head-right">
+          <span class="chip ok">NUR EINZELSPIELER</span>
+          <div class="winbtns">
+            <button data-act="min" aria-label="Minimieren"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 5h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+            <button data-act="close" class="close" aria-label="Schließen"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+          </div>
+        </div>
+      </header>
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div class="content" id="content"></div>
+      <footer class="foot">
+        <div class="dirty" id="dirty"><span class="dot"></span><span id="dirtyText">Alle Änderungen übernommen</span></div>
+        <div class="foot-btns">
+          <button class="btn ghost" data-act="reset">Zurücksetzen</button>
+          <button class="btn primary" data-act="save">Übernehmen <kbd>Strg S</kbd></button>
+        </div>
+      </footer>
+      <div class="toasts" id="toasts"></div>
+    </main>
+  </section>
+
+  <aside class="side glass" id="side" aria-label="Status">
+    <div class="sp-head"><span class="sp-title">STATUS</span><span class="chip accent">STORY-MODUS</span></div>
+    <div class="sp-card" id="spPlayer">
+      <div class="player">
+        <div class="avatar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div>
+        <div><b id="spName">Spieler</b><small id="spMode">Normal</small></div>
+      </div>
+      <div class="bar"><div class="bar-top"><span>Gesundheit</span><span id="hpVal"></span></div><div class="bar-track"><div class="bar-fill hp" id="hpBar"></div></div></div>
+      <div class="bar"><div class="bar-top"><span>Rüstung</span><span id="arVal"></span></div><div class="bar-track"><div class="bar-fill ar" id="arBar"></div></div></div>
+      <div class="sp-stars" id="spStars"></div>
+    </div>
+    <div class="sp-card">
+      <div class="sp-label"><span>WELT</span><span id="spFrozen"></span></div>
+      <div class="world"><div class="clock" id="spClock">12:00</div><div class="world-meta"><b id="spWeather">Dynamisch</b><span id="spPlace"></span></div></div>
+    </div>
+    <div class="sp-card">
+      <div class="sp-label"><span>AKTIVE OPTIONEN</span><span id="spCount">0</span></div>
+      <div class="active-list" id="spActive"></div>
+    </div>
+    <div class="sp-card" id="spBindsCard" style="display:none">
+      <div class="sp-label"><span>TASTENBELEGUNG</span><span id="spBindCount">0</span></div>
+      <div class="binds" id="spBinds"></div>
+    </div>
+    <div class="sp-card log">
+      <div class="sp-label"><span>PROTOKOLL</span><span>Sitzung</span></div>
+      <ul id="spLog"></ul>
+    </div>
+    <div class="sp-note">Menü-Oberfläche für den Einzelspieler-Modus · keine Online-Funktionen</div>
+  </aside>
+</div>
+
+<div class="intro" id="intro" aria-hidden="true"><div><div class="wordmark">ECHOS</div><p>EINZELSPIELER-MENÜ</p></div></div>
+
+<script>
+(() => {
+  "use strict";
+
+  /* =====================================================================
+     Zustand   ([video] Vorlage · [echo] overlay/src · [neu] ergänzt)
+     ===================================================================== */
+  const DEFAULTS = {
+    // Zielen (nur NPCs im Story-Modus)                                                                [echo] Settings::Aimbot
+    aimOn:false, silentAim:false, drawFov:false, aimFov:120, smoothness:5.0, boneTarget:"0", fovColor:"#A78BFA",
+    // Spieler › Selbst
+    god:false, semiGod:false, invisible:false, superJump:false, fastRun:false, noFallDamage:false,   // [video]
+    infStamina:false, onePunch:false, fastSwim:false,                                                  // [video]
+    runSpeed:1.0, keepClean:false, forceRagdoll:false,                                                 // [echo]
+    damageReducer:false, antiNpc:false,                                                                // [video]
+    freecam:false, noclip:false, noclipSpeed:2.0,                                                      // [video] / [echo] Tempo 2.0
+    health:200, armor:100,                                                                             // [video]
+    neverWanted:false, wanted:0,                                                                       // [neu]
+    // Spieler › Modell
+    model:"player_zero", modelFilter:"",                                                               // [video]
+    outfitStyle:"standard",                                                                            // [video] Outfit Style
+    // Fahrzeuge
+    carFly:false, vehGod:false, bulletproofTires:false, instantBrake:false, seatbelt:false, easyHandling:false,
+    vehJump:false, stickGround:false, accelOn:false, acceleration:1.0, shiftBoost:false,              // [video]
+    rainbow:false, autoRepair:false, plate:"ECHO01",                                                   // [echo]
+    nearSel:"", vehCatFilter:"all", vehFilter:"", vehSel:"adder", spawnInside:true, spawnMax:false, customModel:"",   // [video]
+    engineLevel:"0", brakeLevel:"0", transLevel:"0", turbo:false, enginePower:1.0, engineTorque:1.0, vehColor:"#7C3AED",  // [echo]
+    // Welt
+    place:"chiliad", customPlaces:[], noCamShake:false, fovOn:false, fov:50, crosshair:false,          // [video]
+    thermal:false, weatherOn:false, weather:"CLEAR", timeOn:false, timeHour:12, timeMinute:0,          // [echo]
+    // Waffen
+    noRecoil:false, noSpread:false, infAmmo:false, rapidFire:false, infRange:false, ammo:250,          // [video]
+    noReload:false, dmgMult:"0",                                                                       // [echo]
+    tracers:false, tracerColor:"#A78BFA", hitSounds:false, hitSound:"pop",                             // [video]
+    weapon:"WEAPON_PISTOL", weaponFilter:"", maxAmmo:true, forceHand:true, customWeapon:"",            // [video]
+    // Einstellungen
+    menuKey:"F3", watermark:false, keybindList:false, blockInput:true,                                 // [video]
+    showIntro:true, showNotifications:true, menuScope:"full",                                          // [echo]
+    accent:"#7C3AED", glassOpacity:85, reduceMotion:false, dockPreview:true,                           // [neu]
+    binds:{}, cfgName:"", importCode:""
+  };
+  const TRANSIENT = ["modelFilter","vehFilter","weaponFilter","customModel","customWeapon","cfgName","importCode"];
+  const KEY = "echos.menu.settings.v1", CFG_KEY = "echos.menu.configs.v1";
+  const HOST = window.chrome && window.chrome.webview;
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const same = (a, b) => typeof a === "object" ? JSON.stringify(a) === JSON.stringify(b) : a === b;
+  let saved = load(), S = clone(saved);
+  function load(){
+    const s = clone(DEFAULTS);
+    try { const r = localStorage.getItem(KEY); if (r) coerce(JSON.parse(r), s); } catch(e){}
+    return s;
+  }
+
+  /* --- Validierung: schützt vor beschädigten Dateien/Codes und Werten außerhalb des Bereichs --- */
+  function isType(v, ref){
+    if (v === null || v === undefined) return false;          // null hat typeof "object" – hier ausschließen
+    if (Array.isArray(ref)) return Array.isArray(v);
+    if (typeof ref === "number") return typeof v === "number" && isFinite(v);
+    return typeof v === typeof ref;
+  }
+  function validBinds(v){
+    if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+    const out = {}; for (const k of Object.keys(v)) if (typeof v[k] === "string" && v[k]) out[k] = v[k];
+    return out;
+  }
+  function validPlaces(v){
+    if (!Array.isArray(v)) return null;
+    return v.filter(p => p && typeof p === "object" && typeof p.id === "string" && typeof p.name === "string"
+        && Array.isArray(p.c) && p.c.length === 3 && p.c.every(n => typeof n === "number" && isFinite(n)))
+      .map(p => ({id:p.id, name:String(p.name).slice(0, 40), c:p.c.map(Number)}));
+  }
+  function coerce(d, target){
+    if (!d || typeof d !== "object") return;
+    Object.keys(DEFAULTS).forEach(k => {
+      if (!(k in d)) return;
+      if (k === "binds"){ const b = validBinds(d[k]); if (b) target[k] = b; return; }
+      if (k === "customPlaces"){ const p = validPlaces(d[k]); if (p) target[k] = p; return; }
+      if (isType(d[k], DEFAULTS[k])) target[k] = d[k];
+    });
+  }
+  let _meta;
+  function meta(){
+    if (_meta) return _meta;
+    _meta = {range:{}, enums:{}};
+    for (const v of VIEWS) for (const t of v.tabs) for (const col of t.cols) for (const g of col) for (const it of g.items){
+      if (it.t === "slider") _meta.range[it.k] = [it.min, it.max];
+      if (it.t === "select" && it.options) _meta.enums[it.k] = it.options.map(o => o.v);
+    }
+    _meta.enums.model = MODELS.map(m => m[0]);
+    _meta.enums.weapon = WEAPONS.slice();
+    return _meta;
+  }
+  function clampAll(t = S){
+    const m = meta();
+    Object.entries(m.range).forEach(([k, [lo, hi]]) => { if (typeof t[k] === "number") t[k] = Math.min(hi, Math.max(lo, t[k])); });
+    Object.entries(m.enums).forEach(([k, vals]) => { if (!vals.includes(t[k])) t[k] = DEFAULTS[k]; });
+    t.wanted = Math.min(5, Math.max(0, Math.round(t.wanted) || 0));
+    if (typeof t.plate === "string") t.plate = plateClean(t.plate);
+    ["accent","fovColor","tracerColor","vehColor"].forEach(k => { if (!/^#[0-9a-fA-F]{6}$/.test(t[k])) t[k] = DEFAULTS[k]; });
+    if (t.vehSel && !VEH_ALL.some(x => x[0] === t.vehSel)) t.vehSel = DEFAULTS.vehSel;
+    if (!allPlaces().some(p => p[0] === t.place)) t.place = DEFAULTS.place;
+    if (t.nearSel && !NEARBY.some(x => x[0] === t.nearSel)) t.nearSel = "";
+  }
+  const plateClean = s => String(s).toUpperCase().replace(/[^A-Z0-9 ]/g, "").slice(0, 8);
+
+  /* ================= Daten ================= */
+  // [echo] EchoData::AllWeapons (86 Einträge)
+  const WEAPONS = ["WEAPON_KNIFE","WEAPON_KNUCKLE","WEAPON_NIGHTSTICK","WEAPON_HAMMER","WEAPON_BAT","WEAPON_GOLFCLUB","WEAPON_CROWBAR","WEAPON_BOTTLE",
+    "WEAPON_DAGGER","WEAPON_HATCHET","WEAPON_MACHETE","WEAPON_FLASHLIGHT","WEAPON_SWITCHBLADE","WEAPON_BATTLEAXE","WEAPON_WRENCH","WEAPON_POOLCUE",
+    "WEAPON_STONE_HATCHET","WEAPON_PISTOL","WEAPON_PISTOL_MK2","WEAPON_COMBATPISTOL","WEAPON_APPISTOL","WEAPON_PISTOL50","WEAPON_SNSPISTOL",
+    "WEAPON_HEAVYPISTOL","WEAPON_VINTAGEPISTOL","WEAPON_STUNGUN","WEAPON_FLAREGUN","WEAPON_RAYPISTOL","WEAPON_MARKSMANPISTOL","WEAPON_REVOLVER",
+    "WEAPON_DOUBLEACTION","WEAPON_MICROSMG","WEAPON_MINISMG","WEAPON_SMG","WEAPON_SMG_MK2","WEAPON_ASSAULTSMG","WEAPON_MG","WEAPON_COMBATMG",
+    "WEAPON_COMBATMG_MK2","WEAPON_COMBATPDW","WEAPON_GUSENBERG","WEAPON_MACHINEPISTOL","WEAPON_RAYCARBINE","WEAPON_ASSAULTRIFLE",
+    "WEAPON_ASSAULTRIFLE_MK2","WEAPON_CARBINERIFLE","WEAPON_CARBINERIFLE_MK2","WEAPON_ADVANCEDRIFLE","WEAPON_SPECIALCARBINE","WEAPON_BULLPUPRIFLE",
+    "WEAPON_COMPACTRIFLE","WEAPON_PUMPSHOTGUN","WEAPON_SAWNOFFSHOTGUN","WEAPON_BULLPUPSHOTGUN","WEAPON_ASSAULTSHOTGUN","WEAPON_MUSKET",
+    "WEAPON_HEAVYSHOTGUN","WEAPON_DBSHOTGUN","WEAPON_AUTOSHOTGUN","WEAPON_SNIPERRIFLE","WEAPON_HEAVYSNIPER","WEAPON_HEAVYSNIPER_MK2",
+    "WEAPON_MARKSMANRIFLE","WEAPON_GRENADELAUNCHER","WEAPON_GRENADELAUNCHER_SMOKE","WEAPON_COMPACTLAUNCHER","WEAPON_RPG","WEAPON_STINGER",
+    "WEAPON_FIREWORK","WEAPON_HOMINGLAUNCHER","WEAPON_RAILGUN","WEAPON_MINIGUN","WEAPON_RAYMINIGUN","WEAPON_GRENADE","WEAPON_STICKYBOMB",
+    "WEAPON_PROXMINE","WEAPON_BZGAS","WEAPON_SMOKEGRENADE","WEAPON_MOLOTOV","WEAPON_PIPEBOMB","WEAPON_FIREEXTINGUISHER","WEAPON_PETROLCAN",
+    "WEAPON_SNOWBALL","WEAPON_FLARE","WEAPON_BALL","GADGET_PARACHUTE"];
+  const wName = id => id.replace(/^(WEAPON|GADGET)_/, "").split("_").map(w => w === "MK2" ? "Mk II" : w.charAt(0) + w.slice(1).toLowerCase()).join(" ");
+  const wGroup = id => /KNIFE|KNUCKLE|NIGHTSTICK|HAMMER|BAT|GOLF|CROWBAR|BOTTLE|DAGGER|HATCHET|MACHETE|FLASHLIGHT|SWITCHBLADE|BATTLEAXE|WRENCH|POOLCUE/.test(id) ? "Nahkampf"
+    : /PISTOL|REVOLVER|DOUBLEACTION|STUNGUN|FLAREGUN/.test(id) && !/MACHINEPISTOL/.test(id) ? "Pistole"
+    : /SMG|_MG|COMBATMG|PDW|GUSENBERG|MACHINEPISTOL/.test(id) ? "MP/MG"
+    : /RIFLE|CARBINE/.test(id) && !/SNIPER|MARKSMANRIFLE/.test(id) ? "Gewehr"
+    : /SHOTGUN|MUSKET/.test(id) ? "Schrot" : /SNIPER|MARKSMANRIFLE/.test(id) ? "Scharfsch."
+    : /LAUNCHER|RPG|STINGER|FIREWORK|RAILGUN|MINIGUN/.test(id) ? "Schwer"
+    : /GRENADE|STICKY|PROXMINE|BZGAS|SMOKE|MOLOTOV|PIPEBOMB|SNOWBALL|FLARE$|BALL/.test(id) ? "Wurf" : "Sonstiges";
+
+  // [echo] EchoData::WeatherNames
+  const WEATHER = [["CLEAR","Klar"],["EXTRASUNNY","Sonnig"],["CLOUDS","Wolkig"],["OVERCAST","Bedeckt"],["RAIN","Regen"],["CLEARING","Aufklarend"],
+    ["THUNDER","Gewitter"],["SMOG","Smog"],["FOGGY","Nebel"],["XMAS","Weihnachtsschnee"],["SNOWLIGHT","Leichter Schnee"],["BLIZZARD","Schneesturm"]];
+  const DMG = [["0","1× (Standard)"],["1","2×"],["2","3×"],["3","4×"],["4","5×"]];                    // [echo]
+  const LEVELS = n => [["0","Serie"], ...Array.from({length:n}, (_, i) => [String(i + 1), `Stufe ${i + 1}`])];   // [echo]
+
+  // [video] Fahrzeug-Spawner mit Kategorien (Spiel-Modellnamen)
+  const VEH_CATS = {
+    super:["Supersportwagen",["adder","autarch","entityxf","osiris","t20","tempesta","turismor","vacca","zentorno"]],
+    sport:["Sportwagen",["banshee","carbonizzare","comet2","coquette","elegy2","feltzer2","jester","massacro","sultan"]],
+    offroad:["Gelände",["bifta","blazer","dubsta3","kalahari","mesa3","rebel2","sandking","trophytruck"]],
+    moto:["Motorräder",["akuma","bati","double","hakuchou","nemesis","pcj","ruffian","sanchez"]],
+    heli:["Hubschrauber",["buzzard2","frogger","maverick","supervolito","swift","volatus"]],
+    plane:["Flugzeuge",["cuban800","dodo","duster","luxor","mammatus","shamal","stunt","velum"]],
+    boat:["Boote",["avisa","dinghy","dinghy2","jetmax","marquis","seashark","speeder","squalo","suntrap","toro","tropic"]]
+  };
+  const VEH_ALL = Object.entries(VEH_CATS).flatMap(([c, [, list]]) => list.map(m => [m, c]));
+  const vName = m => m.charAt(0).toUpperCase() + m.slice(1);
+  const vCat = m => { const e = VEH_ALL.find(x => x[0] === m); return e ? VEH_CATS[e[1]][0] : "Eigenes Modell"; };
+
+  // [video] Fahrzeugliste in der Nähe (Demo-Daten)
+  const NEARBY = [["sultan",18,"Leer"],["blista",27,"Leer"],["bati",33,"Leer"],["baller",41,"Besetzt"],["sanchez",52,"Leer"],["mesa",61,"Leer"],["comet2",74,"Besetzt"],["dinghy",88,"Leer"]];
+
+  // [video] Modell-Wechsler (Spiel-Modellnamen)
+  const MODELS = [
+    ["player_zero","Story-Figur A","Story"],["player_one","Story-Figur B","Story"],["player_two","Story-Figur C","Story"],
+    ["a_m_y_beach_01","Strandbesucher","Person"],["a_f_y_tourist_01","Touristin","Person"],["s_m_y_cop_01","Polizist","Person"],
+    ["s_m_m_paramedic_01","Sanitäter","Person"],["s_m_y_fireman_01","Feuerwehrmann","Person"],["s_m_y_construct_01","Bauarbeiter","Person"],
+    ["u_m_y_zombie_01","Zombie","Person"],["a_c_boar","Wildschwein","Tier"],["a_c_cat_01","Katze","Tier"],["a_c_chickenhawk","Habicht","Tier"],
+    ["a_c_chimp","Schimpanse","Tier"],["a_c_chop","Rottweiler","Tier"],["a_c_cormorant","Kormoran","Tier"],["a_c_cow","Kuh","Tier"],
+    ["a_c_coyote","Kojote","Tier"],["a_c_crow","Krähe","Tier"],["a_c_deer","Hirsch","Tier"],["a_c_dolphin","Delfin","Tier"],["a_c_fish","Fisch","Tier"],
+    ["a_c_hen","Huhn","Tier"],["a_c_humpback","Buckelwal","Tier"],["a_c_husky","Husky","Tier"],["a_c_mtlion","Puma","Tier"],["a_c_pig","Schwein","Tier"],
+    ["a_c_pigeon","Taube","Tier"],["a_c_rabbit_01","Kaninchen","Tier"],["a_c_rat","Ratte","Tier"],["a_c_retriever","Retriever","Tier"],
+    ["a_c_seagull","Möwe","Tier"],["a_c_shepherd","Schäferhund","Tier"],["a_c_westy","Terrier","Tier"]];
+  const mLabel = id => (MODELS.find(m => m[0] === id) || [id, id])[1];
+
+  // [video] Eigener Teleporter
+  const PLACES = [["chiliad","Mount Chiliad",[501.8,5604.2,797.9]],["airport","Flughafen",[-1034.6,-2733.6,13.8]],["pier","Pier",[-1850.1,-1231.8,13.0]],
+    ["harbor","Hafen",[1176.4,-3113.2,6.0]],["desert","Wüste",[1747.0,3273.9,41.1]],["observatory","Observatorium",[-438.8,1076.0,352.4]],
+    ["tower","Hochhaus-Dach",[-75.0,-818.6,326.2]],["paleto","Paleto Bay",[-279.4,6226.5,31.5]]];
+  const allPlaces = () => [...PLACES, ...S.customPlaces.map(p => [p.id, p.name, p.c])];
+  let POS = [-75.0, -818.6, 326.2];   // aktuelle Demo-Position
+
+  const SOUNDS = [["pop","Pop"],["click","Klick"],["bell","Glocke"],["ping","Ping"]];
+
+  /* ================= Schema ================= */
+  const opt = (v,l) => ({v,l});
+  const T = (k,l,extra={}) => ({t:"toggle",k,l,...extra});
+  const SWATCHES = ["#7C3AED","#A78BFA","#EC4899","#F43F5E","#F59E0B","#22D3A6","#38BDF8","#3B82F6","#E5E7EB","#111827"];
+  const ICON = {
+    user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    car:'<path d="M5 17h14M5 17a2 2 0 1 0 4 0M15 17a2 2 0 1 0 4 0M3 13l2-5a2 2 0 0 1 2-1h10a2 2 0 0 1 2 1l2 5v4H3v-4z"/>',
+    globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    gun:'<path d="M3 10h13l2-2h3v5h-5l-1 2h-3l-1 4H7l1-4H3z"/>',
+    target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>',
+    gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 10h.1a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/>'
+  };
+
+  const GROUPS = [
+    {label:"Allgemein", views:["zielen"]},
+    {label:"Gameplay", views:["spieler","fahrzeuge","welt","waffen"]},
+    {label:"Sonstiges", views:["einstellungen"]}
+  ];
+
+  const VIEWS = [
+    {id:"zielen", label:"Zielen", icon:ICON.target, tabs:[
+      {id:"zielhilfe", label:"Zielhilfe", sub:"Zielhilfe gegen NPCs im Story-Modus", cols:[
+        [ {title:"ZIELHILFE", items:[
+            T("aimOn","Zielhilfe aktiv",{kb:true}), T("silentAim","Silent Aim",{kb:true, dep:"aimOn"}),
+            {t:"slider", k:"smoothness", l:"Glättung", dep:"aimOn", min:1, max:20, step:.5, dec:1},
+            {t:"select", k:"boneTarget", l:"Zielpunkt", dep:"aimOn", options:[opt("0","Kopf"),opt("1","Brust"),opt("2","Nächster")]} ]},
+          {title:"HINWEIS", items:[ {t:"note", text:"Ziele sind ausschließlich NPCs im Story-Modus. Spieler-, Freundes- und Online-Ziele sind nicht enthalten."} ]} ],
+        [ {title:"FOV", items:[
+            T("drawFov","FOV-Kreis anzeigen",{color:"fovColor"}),
+            {t:"slider", k:"aimFov", l:"FOV-Radius", min:10, max:360, step:5, dec:0, unit:"°"},
+            T("crosshair","Fadenkreuz") ]} ]
+      ]}
+    ]},
+    {id:"spieler", label:"Spieler", icon:ICON.user, tabs:[
+      {id:"selbst", label:"Selbst", sub:"Modifikationen, Werkzeuge und Zustand der Spielfigur", cols:[
+        [ {title:"MODIFIKATIONEN", items:[
+            T("god","Godmode (unverwundbar)",{kb:true}), T("semiGod","Semi-Godmode",{kb:true, dep:"!god"}), T("invisible","Unsichtbar",{kb:true}),
+            T("superJump","Supersprung",{kb:true}), T("fastRun","Schnell rennen",{kb:true}),
+            {t:"slider", k:"runSpeed", l:"Laufgeschwindigkeit", dep:"fastRun", min:1, max:3, step:.1, dec:1, unit:"×"},
+            T("noFallDamage","Kein Fallschaden"), T("infStamina","Unbegrenzte Ausdauer"), T("onePunch","Ein-Schlag-Modus"),
+            T("fastSwim","Schnell schwimmen"), T("keepClean","Immer sauber"), T("forceRagdoll","Ragdoll erzwingen") ]},
+          {title:"SCHUTZ", items:[ T("damageReducer","Schadensreduzierung"), T("antiNpc","NPCs greifen nicht an") ]} ],
+        [ {title:"WERKZEUGE", items:[
+            T("freecam","Freie Kamera",{kb:true}), T("noclip","NoClip",{kb:true}),
+            {t:"slider", k:"noclipSpeed", l:"NoClip-Tempo", dep:"noclip", min:.5, max:10, step:.5, dec:1, unit:"×"},
+            {t:"actbtn", act:"clearTasks", label:"Aktionen abbrechen"}, {t:"actbtn", act:"kill", label:"Spielfigur sterben lassen"},
+            {t:"actbtn", act:"revive", label:"Wiederbeleben"} ]},
+          {title:"ZUSTAND", items:[
+            {t:"slider", k:"health", l:"Gesundheit", min:0, max:200, step:5, dec:0, dep:"!god"}, {t:"actbtn", act:"setHealth", label:"Gesundheit setzen"},
+            {t:"slider", k:"armor", l:"Rüstung", min:0, max:100, step:5, dec:0}, {t:"actbtn", act:"setArmor", label:"Rüstung setzen"} ]} ]
+      ]},
+      {id:"modell", label:"Modell", adv:true, sub:"Spielfigur gegen ein anderes Modell tauschen", cols:[
+        [ {title:"MODELLE", items:[ {t:"search", k:"modelFilter", placeholder:"Modell suchen …", stack:true}, {t:"list", src:"models", stack:true} ]} ],
+        [ {title:"MODELL-INFO", items:[ {t:"kv", src:"model"}, {t:"cta", act:"changeModel", label:"Modell wechseln"}, {t:"buttons", stack:true, buttons:[["restoreModel","Modell zurücksetzen"]]} ]},
+          {title:"OUTFIT", items:[
+            {t:"select", k:"outfitStyle", l:"Outfit-Stil", options:[opt("standard","Standard"),opt("rot","Rot"),opt("blau","Blau"),opt("gruen","Grün"),opt("schwarz","Schwarz"),opt("weiss","Weiß")]},
+            {t:"actbtn", act:"applyOutfit", label:"Outfit anwenden"} ]} ]
+      ]},
+      {id:"fahndung", label:"Fahndung", sub:"Fahndungslevel im Story-Modus", cols:[
+        [ {title:"FAHNDUNG", items:[ T("neverWanted","Nie gesucht",{kb:true}), {t:"stars", l:"Fahndungslevel", dep:"!neverWanted"} ]} ],
+        [ {title:"AKTIONEN", items:[ {t:"buttons", stack:true, buttons:[["clearWanted","Fahndung löschen"],["maxWanted","Fahndung maximal"]]} ]} ]
+      ]}
+    ]},
+    {id:"fahrzeuge", label:"Fahrzeuge", icon:ICON.car, tabs:[
+      {id:"aktuell", label:"Aktuelles Fahrzeug", sub:"Aktionen und Eigenschaften des aktuellen Fahrzeugs", cols:[
+        [ {title:"OPTIONEN", items:[
+            {t:"actbtn", act:"repair", label:"Fahrzeug reparieren"}, {t:"actbtn", act:"wash", label:"Fahrzeug waschen"},
+            {t:"actbtn", act:"engine", label:"Motor starten"}, {t:"actbtn", act:"maxVehicle", label:"Voll ausbauen"} ]},
+          {title:"KENNZEICHEN", items:[ {t:"plate", stack:true} ]} ],
+        [ {title:"SONSTIGES", items:[
+            T("carFly","Fliegendes Fahrzeug",{kb:true}), T("vehGod","Fahrzeug-Godmode",{kb:true}), T("bulletproofTires","Kugelsichere Reifen"),
+            T("instantBrake","Sofortbremse"), T("seatbelt","Sicherheitsgurt"), T("easyHandling","Einfaches Handling"),
+            T("vehJump","Fahrzeugsprung",{kb:true}), T("stickGround","Am Boden haften"), T("accelOn","Beschleunigung anpassen"),
+            {t:"slider", k:"acceleration", l:"Beschleunigung", dep:"accelOn", min:1, max:5, step:.1, dec:1, unit:"×"},
+            T("shiftBoost","Shift-Boost",{kb:true}), T("autoRepair","Automatisch reparieren"), T("rainbow","Regenbogen-Lackierung") ]} ]
+      ]},
+      {id:"naehe", label:"In der Nähe", adv:true, sub:"Fahrzeuge in der Umgebung", cols:[
+        [ {title:"FAHRZEUGE", items:[ {t:"list", src:"nearby", stack:true} ]} ],
+        [ {title:"FAHRZEUG-INFO", items:[ {t:"kv", src:"nearby"}, {t:"buttons", stack:true, buttons:[["enterNear","Einsteigen"],["tpNear","Hinteleportieren"]]} ]} ]
+      ]},
+      {id:"spawner", label:"Spawner", sub:"Fahrzeug suchen und erscheinen lassen", cols:[
+        [ {title:"FAHRZEUG-SPAWNER", items:[
+            {t:"search", k:"vehFilter", placeholder:"Fahrzeug suchen …", stack:true},
+            {t:"select", k:"vehCatFilter", stack:true, options:[opt("all","Alle Kategorien"), ...Object.entries(VEH_CATS).map(([v,[l]]) => opt(v,l))]},
+            {t:"list", src:"spawn", stack:true} ]} ],
+        [ {title:"FAHRZEUG-INFO", items:[ {t:"kv", src:"spawn"} ]},
+          {title:"SPAWN-OPTIONEN", items:[ T("spawnInside","Direkt einsteigen"), T("spawnMax","Voll ausgebaut"),
+            {t:"cta", act:"spawn", label:"Fahrzeug spawnen"}, {t:"custom", k:"customModel", placeholder:"Eigener Modellname", act:"spawnCustom", btn:"Spawnen", stack:true} ]} ]
+      ]},
+      {id:"tuning", label:"Tuning", adv:true, sub:"Komponenten, Leistung und Lack", cols:[
+        [ {title:"KOMPONENTEN", items:[
+            {t:"select", k:"engineLevel", l:"Motor", options:LEVELS(4).map(([v,l]) => opt(v,l))},
+            {t:"select", k:"brakeLevel", l:"Bremsen", options:LEVELS(3).map(([v,l]) => opt(v,l))},
+            {t:"select", k:"transLevel", l:"Getriebe", options:LEVELS(3).map(([v,l]) => opt(v,l))},
+            T("turbo","Turbo"), {t:"cta", act:"tune", label:"Tuning anwenden"} ]} ],
+        [ {title:"LEISTUNG", items:[
+            {t:"slider", k:"enginePower", l:"Motorleistung", min:1, max:10, step:.5, dec:1, unit:"×"},
+            {t:"slider", k:"engineTorque", l:"Drehmoment", min:1, max:10, step:.5, dec:1, unit:"×"} ]},
+          {title:"LACK", items:[ {t:"color", k:"vehColor", l:"Fahrzeugfarbe", dep:"!rainbow"}, {t:"buttons", stack:true, buttons:[["paint","Lackierung anwenden"]]} ]} ]
+      ]}
+    ]},
+    {id:"welt", label:"Welt", icon:ICON.globe, tabs:[
+      {id:"optionen", label:"Optionen", sub:"Teleport, Kamera und Uhrzeit", cols:[
+        [ {title:"TELEPORT", items:[ {t:"actbtn", act:"tpWaypoint", label:"Zum Wegpunkt"}, {t:"actbtn", act:"tpNearestVeh", label:"Zum nächsten Fahrzeug"} ]},
+          {title:"EIGENER TELEPORTER", items:[
+            {t:"select", k:"place", l:"Ort", dyn:"places"},
+            {t:"buttons", stack:true, buttons:[["addPlace","Aktuelle Koordinaten hinzufügen"],["removePlace","Gewählten eigenen Ort entfernen"]]},
+            {t:"cta", act:"tpPlace", label:"Zum Ort teleportieren"} ]} ],
+        [ {title:"KAMERA & SICHT", items:[ T("noCamShake","Kein Kamerawackeln"), T("fovOn","Sichtfeld ändern"),
+            {t:"slider", k:"fov", l:"Sichtfeld", dep:"fovOn", min:30, max:120, step:1, dec:0, unit:"°"},
+            T("crosshair","Fadenkreuz"), T("thermal","Wärmebild") ]},
+          {title:"UHRZEIT", items:[ {t:"buttons", stack:true, buttons:[["morning","Morgen 07:00"],["noon","Mittag 12:00"],["evening","Abend 18:00"],["night","Nacht 00:00"]]} ]} ]
+      ]},
+      {id:"wetter", label:"Wetter & Zeit", sub:"Wetterlage und Uhrzeit festlegen", cols:[
+        [ {title:"WETTER", items:[ T("weatherOn","Wetter festlegen"), {t:"select", k:"weather", l:"Wetterlage", dep:"weatherOn", options:WEATHER.map(([v,l]) => opt(v,l))} ]} ],
+        [ {title:"UHRZEIT", items:[ T("timeOn","Uhrzeit festlegen"),
+            {t:"slider", k:"timeHour", l:"Stunde", dep:"timeOn", min:0, max:23, step:1, dec:0, unit:"h"},
+            {t:"slider", k:"timeMinute", l:"Minute", dep:"timeOn", min:0, max:59, step:1, dec:0, unit:"min"} ]} ]
+      ]}
+    ]},
+    {id:"waffen", label:"Waffen", icon:ICON.gun, tabs:[
+      {id:"aktuell", label:"Aktuelle Waffe", sub:"Einstellungen, Aufsätze und Schusseffekte", cols:[
+        [ {title:"WAFFENEINSTELLUNGEN", items:[ T("noRecoil","Kein Rückstoß"), T("noSpread","Keine Streuung"), T("infAmmo","Unbegrenzte Munition"),
+            T("noReload","Kein Nachladen"), T("rapidFire","Schnellfeuer"), T("infRange","Unbegrenzte Reichweite"),
+            {t:"select", k:"dmgMult", l:"Schaden", options:DMG.map(([v,l]) => opt(v,l))} ]},
+          {title:"MUNITION", items:[ {t:"slider", k:"ammo", l:"Munition", min:0, max:9999, step:50, dec:0}, {t:"actbtn", act:"giveAmmo", label:"Munition geben"} ]} ],
+        [ {title:"AUFSÄTZE", items:[ {t:"actbtn", act:"attClip", label:"Erweitertes Magazin"}, {t:"actbtn", act:"attLight", label:"Taschenlampe"},
+            {t:"actbtn", act:"attSupp", label:"Schalldämpfer"}, {t:"actbtn", act:"attNone", label:"Alle Aufsätze entfernen"} ]},
+          {title:"SCHUSSEFFEKTE", items:[ T("tracers","Leuchtspur",{color:"tracerColor"}), T("hitSounds","Treffergeräusche"),
+            {t:"select", k:"hitSound", l:"Geräusch", options:SOUNDS.map(([v,l]) => opt(v,l))}, {t:"actbtn", act:"previewSound", label:"Geräusch anhören"} ]} ]
+      ]},
+      {id:"spawner", label:"Waffen-Spawner", sub:"Waffe auswählen und erhalten", cols:[
+        [ {title:"WAFFEN", items:[ {t:"search", k:"weaponFilter", placeholder:"Waffe suchen …", stack:true}, {t:"list", src:"weapons", stack:true} ]} ],
+        [ {title:"SPAWNER", items:[ T("maxAmmo","Volle Munition"), T("forceHand","Direkt in die Hand"),
+            {t:"cta", act:"giveWeapon", label:"Waffe erhalten"},
+            {t:"custom", k:"customWeapon", placeholder:"Eigener Waffenname", act:"giveCustomWeapon", btn:"Geben", stack:true},
+            {t:"buttons", stack:true, buttons:[["allWeapons","Alle Waffen erhalten"],["removeWeapons","Alle ablegen"]]} ]} ]
+      ]}
+    ]},
+    {id:"einstellungen", label:"Einstellungen", icon:ICON.gear, tabs:[
+      {id:"allgemein", label:"Einstellungen", sub:"Menü, Anzeige und Oberfläche", cols:[
+        [ {title:"MENÜ", items:[ {t:"menukey", l:"Menü-Taste"}, T("watermark","Wasserzeichen"), T("keybindList","Tastenbelegungs-Liste"),
+            T("blockInput","Eingaben blockieren"), T("showIntro","Intro anzeigen"), T("showNotifications","Benachrichtigungen"),
+            {t:"select", k:"menuScope", l:"Menü-Umfang", options:[opt("basic","Basis"),opt("full","Voll")]} ]} ],
+        [ {title:"OBERFLÄCHE", items:[
+            {t:"swatches", k:"accent", l:"Akzentfarbe", stack:true, colors:["#7C3AED","#8B5CF6","#6366F1","#EC4899","#0EA5E9","#10B981"]},
+            {t:"slider", k:"glassOpacity", l:"Glas-Deckkraft", min:60, max:100, step:1, dec:0, unit:"%"},
+            T("reduceMotion","Bewegung reduzieren"), T("dockPreview","Status-Panel anzeigen") ]},
+          {title:"INFO", items:[ {t:"kv", src:"info"} ]} ]
+      ]},
+      {id:"konfig", label:"Konfigurationen", sub:"Einstellungen lokal speichern, laden und teilen", cols:[
+        [ {title:"MEINE KONFIGURATIONEN", items:[ {t:"custom", k:"cfgName", placeholder:"Name der Konfiguration", act:"cfgCreate", btn:"Erstellen", stack:true}, {t:"configs", stack:true} ]} ],
+        [ {title:"TEILEN", items:[ {t:"sharecode", stack:true},
+            {t:"custom", k:"importCode", placeholder:"Code einfügen", act:"cfgImportCode", btn:"Importieren", stack:true, mono:true} ]},
+          {title:"DATEI", items:[ {t:"buttons", stack:true, buttons:[["export","Als Datei exportieren"],["import","Datei importieren"],["factory","Werkseinstellungen"]]} ]} ]
+      ]}
+    ]}
+  ];
+
+  const LABELS = {aimOn:"Zielhilfe", silentAim:"Silent Aim", drawFov:"FOV-Kreis",
+    god:"Godmode", semiGod:"Semi-Godmode", invisible:"Unsichtbar", superJump:"Supersprung", fastRun:"Schnell rennen",
+    noFallDamage:"Kein Fallschaden", infStamina:"Ausdauer ∞", onePunch:"Ein-Schlag", fastSwim:"Schnell schwimmen", keepClean:"Immer sauber",
+    forceRagdoll:"Ragdoll", damageReducer:"Schadensreduzierung", antiNpc:"NPC-Schutz", freecam:"Freie Kamera", noclip:"NoClip", neverWanted:"Nie gesucht",
+    carFly:"Fliegendes Fahrzeug", vehGod:"Fahrzeug-Godmode", bulletproofTires:"Kugelsichere Reifen", instantBrake:"Sofortbremse", seatbelt:"Gurt",
+    easyHandling:"Einfaches Handling", vehJump:"Fahrzeugsprung", stickGround:"Bodenhaftung", accelOn:"Beschleunigung", shiftBoost:"Shift-Boost",
+    autoRepair:"Auto-Reparatur", rainbow:"Regenbogen-Lack", turbo:"Turbo",
+    noCamShake:"Kein Wackeln", fovOn:"Sichtfeld", crosshair:"Fadenkreuz", thermal:"Wärmebild", weatherOn:"Wetter fest", timeOn:"Uhrzeit fest",
+    noRecoil:"Kein Rückstoß", noSpread:"Keine Streuung", infAmmo:"Munition ∞", noReload:"Kein Nachladen", rapidFire:"Schnellfeuer", infRange:"Reichweite ∞",
+    tracers:"Leuchtspur", hitSounds:"Treffergeräusche"};
+  const SECTION_KEYS = {
+    zielen:["aimOn","silentAim","drawFov"],
+    spieler:["god","semiGod","invisible","superJump","fastRun","noFallDamage","infStamina","onePunch","fastSwim","keepClean","forceRagdoll","damageReducer","antiNpc","freecam","noclip","neverWanted"],
+    fahrzeuge:["carFly","vehGod","bulletproofTires","instantBrake","seatbelt","easyHandling","vehJump","stickGround","accelOn","shiftBoost","autoRepair","rainbow","turbo"],
+    welt:["noCamShake","fovOn","crosshair","thermal","weatherOn","timeOn"],
+    waffen:["noRecoil","noSpread","infAmmo","noReload","rapidFire","infRange","tracers","hitSounds"]
+  };
+  const BIND_NAMES = Object.assign({}, LABELS, {applyOutfit:"Outfit anwenden", clearTasks:"Aktionen abbrechen", kill:"Sterben", revive:"Wiederbeleben", setHealth:"Gesundheit setzen",
+    setArmor:"Rüstung setzen", repair:"Reparieren", wash:"Waschen", engine:"Motor starten", maxVehicle:"Voll ausbauen", tpWaypoint:"Zum Wegpunkt",
+    tpNearestVeh:"Zum Fahrzeug", giveAmmo:"Munition geben", attClip:"Magazin", attLight:"Taschenlampe", attSupp:"Schalldämpfer", attNone:"Aufsätze entfernen",
+    previewSound:"Geräusch"});
+
+  let view = "zielen";
+  const tabOf = {}; VIEWS.forEach(v => tabOf[v.id] = v.tabs[0].id);
+  const visibleTabs = v => v.tabs.filter(t => S.menuScope === "full" || !t.adv);
+
+  /* ================= Rendering ================= */
+  const $ = s => document.querySelector(s);
+  const content = $("#content"), tabsEl = $("#tabs");
+  const chevron = '<svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+  const starSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
+  const searchSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const fmt = (it,v) => Number(v).toFixed(it.dec ?? 0) + (it.unit ? (it.unit === "×" || it.unit === "°" ? it.unit : " " + it.unit) : "");
+  const pct = it => ((S[it.k] - it.min) / (it.max - it.min) * 100).toFixed(1) + "%";
+  const depOk = d => !d || (d[0] === "!" ? !S[d.slice(1)] : !!S[d]);
+  const pad = n => String(Math.floor(n)).padStart(2, "0");
+  const kbHTML = id => `<button class="kb" data-kb="${id}" title="Taste zuweisen (Entf = entfernen)"></button>`;
+
+  /* Listen */
+  function listHTML(src){
+    let rows = [];
+    if (src === "models"){
+      const f = S.modelFilter.trim().toLowerCase();
+      rows = MODELS.filter(([id, l]) => !f || id.includes(f) || l.toLowerCase().includes(f))
+        .map(([id, l, g]) => [ "model", id, `${l} <small style="color:var(--dim)">${id}</small>`, g, g === "Story" ? "acc" : "" ]);
+    } else if (src === "nearby"){
+      rows = NEARBY.map(([m, d, st]) => ["nearSel", m, `${vName(m)} <small style="color:var(--dim)">${d} m</small>`, st, st === "Leer" ? "ok" : ""]);
+    } else if (src === "spawn"){
+      const f = S.vehFilter.trim().toLowerCase();
+      rows = VEH_ALL.filter(([m, c]) => (S.vehCatFilter === "all" || c === S.vehCatFilter) && (!f || m.includes(f)))
+        .map(([m, c]) => ["vehSel", m, vName(m), VEH_CATS[c][0], ""]);
+    } else if (src === "weapons"){
+      const f = S.weaponFilter.trim().toLowerCase();
+      rows = WEAPONS.filter(id => !f || wName(id).toLowerCase().includes(f) || id.toLowerCase().includes(f))
+        .map(id => ["weapon", id, esc(wName(id)), wGroup(id), ""]);
+    }
+    return rows.length ? rows.map(([k, v, label, badge, cls]) =>
+      `<button class="li" data-pick="${k}" data-v="${esc(v)}"><span>${label}</span><em class="${cls}">${esc(badge)}</em></button>`).join("")
+      : `<div class="list-empty">Keine Treffer</div>`;
+  }
+
+  /* Info-Karten */
+  const KV = {
+    model: () => [["Name", mLabel(S.model)], ["Modell-ID", S.model], ["Aktuell", mLabel(current.model)]],
+    nearby: () => { const n = NEARBY.find(x => x[0] === S.nearSel); return n ? [["Modell", vName(n[0])], ["Entfernung", n[1] + " m"], ["Zustand", n[2]]] : null; },
+    spawn: () => [["Name", vName(S.vehSel)], ["Kategorie", vCat(S.vehSel)], ["Modell-ID", S.vehSel]],
+    info: () => [["Version","4.0.0"],["Modus","Nur Einzelspieler"],["Online-Funktionen","Keine"],["Waffen", String(WEAPONS.length)],
+                 ["Fahrzeuge", String(VEH_ALL.length)],["Modelle", String(MODELS.length)]]
+  };
+  const kvHTML = src => { const rows = KV[src](); return rows ? rows.map(([a,b]) => `<div class="kv-row"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join("")
+    : `<div class="kv-empty">Zuerst ein Fahrzeug aus der Liste wählen.</div>`; };
+
+  function configs(){ try { return JSON.parse(localStorage.getItem(CFG_KEY) || "[]"); } catch(e){ return []; } }
+  function configsHTML(){
+    const list = configs();
+    return list.length ? `<div class="list" style="max-height:200px">${list.map((c, i) => `<div class="li" style="cursor:default"><span>${esc(c.name)} <small style="color:var(--dim)">${esc(c.date)}</small></span>
+      <button class="btn ghost sm" data-cfg-load="${i}" style="height:24px">Laden</button><button class="btn danger sm" data-cfg-del="${i}" style="height:24px">Löschen</button></div>`).join("")}</div>`
+      : `<div class="list-empty">0 Einträge – lege oben eine Konfiguration an.</div>`;
+  }
+  const shareCode = () => { const d = clone(S); TRANSIENT.forEach(k => delete d[k]); return btoa(unescape(encodeURIComponent(JSON.stringify(d)))); };
+
+  function renderNav(){
+    $("#nav").innerHTML = GROUPS.map(g => `<div class="nav-label">${g.label}</div><div class="nav">${g.views.map(id => {
+      const v = VIEWS.find(x => x.id === id);
+      return `<button class="nav-item" data-view="${v.id}" ${v.id===view?'aria-current="page"':""}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${v.icon}</svg>
+        <span>${v.label}</span><span class="nav-badge" data-nb="${v.id}"></span></button>`; }).join("")}</div>`).join("");
+  }
+
+  function colorPop(k){
+    return `<div class="cpop" role="dialog" aria-label="Farbe"><div class="cpop-grid">${SWATCHES.map(c=>`<button class="csw" data-k="${k}" data-v="${c}" style="--c:${c}" aria-label="${c}"></button>`).join("")}</div>
+      <label class="cpop-custom">Eigene <span class="cpop-hex" data-hex="${k}"></span><input type="color" data-k="${k}"></label></div>`;
+  }
+  function selectHTML(k, options){
+    return `<button class="dd-btn" data-dd="${k}" aria-haspopup="listbox" aria-expanded="false"><span data-ddl="${k}"></span>${chevron}</button>
+      <div class="dd-menu" role="listbox">${options.map(o=>`<button class="dd-opt" role="option" data-k="${k}" data-v="${esc(o.v)}">${esc(o.l)}</button>`).join("")}</div>`;
+  }
+  const optionsOf = it => it.dyn === "places" ? allPlaces().map(([v, l]) => opt(v, l)) : it.options;
+
+  function ctrl(it){
+    switch(it.t){
+      case "toggle": return (it.kb ? kbHTML(it.k) : "") + (it.color ? `<button class="cchip" data-color="${it.color}" aria-label="Farbe wählen"></button>${colorPop(it.color)}` : "")
+        + `<button class="sw" role="switch" data-k="${it.k}" aria-label="${esc(it.l)}"></button>`;
+      case "select": return selectHTML(it.k, optionsOf(it));
+      case "slider": return `<div class="slider"><input type="range" data-k="${it.k}" min="${it.min}" max="${it.max}" step="${it.step}" aria-label="${esc(it.l)}"><span class="val" data-val="${it.k}"></span></div>`;
+      case "color": return `<button class="cchip" data-color="${it.k}" aria-label="Farbe wählen"></button>${colorPop(it.k)}`;
+      case "swatches": return `<div class="swatches">${it.colors.map(c=>`<button class="csw" data-k="${it.k}" data-v="${c}" style="--c:${c}" aria-label="${c}"></button>`).join("")}</div>`;
+      case "buttons": return `<div class="btn-row">${it.buttons.map(([a,l])=>`<button class="btn ghost sm" data-act="${a}">${l}</button>`).join("")}</div>`;
+      case "actbtn": return `<div class="act-row"><button class="btn primary" data-act="${it.act}">${esc(it.label)}</button>${kbHTML(it.act)}</div>`;
+      case "cta": return `<button class="btn primary block" data-act="${it.act}">${esc(it.label)}</button>`;
+      case "stars": return `<div class="stars">${[1,2,3,4,5].map(n=>`<button class="star" data-star="${n}" aria-label="${n} Sterne">${starSvg}</button>`).join("")}</div>`;
+      case "search": return `<div class="search-wrap">${searchSvg}<input class="text-in" data-k="${it.k}" data-filter="${it.k}" placeholder="${esc(it.placeholder)}" spellcheck="false" aria-label="${esc(it.placeholder)}"></div>`;
+      case "list": return `<div class="list" data-list="${it.src}">${listHTML(it.src)}</div>`;
+      case "kv": return `<div class="kv" data-kv="${it.src}">${kvHTML(it.src)}</div>`;
+      case "plate": return `<div class="inline"><input class="text-in plate" data-k="plate" maxlength="8" spellcheck="false" aria-label="Kennzeichen"><button class="btn primary sm" data-act="setPlate">Ändern</button></div>`;
+      case "custom": return `<div class="inline"><input class="text-in${it.mono ? " code" : ""}" data-k="${it.k}" placeholder="${esc(it.placeholder)}" spellcheck="false"><button class="btn primary sm" data-act="${it.act}">${esc(it.btn)}</button></div>`;
+      case "menukey": return `<button class="kb set" data-kb="__menu" style="min-width:64px"></button>`;
+      case "configs": return `<div data-configs>${configsHTML()}</div>`;
+      case "sharecode": return `<div class="inline"><input class="text-in code" data-share readonly aria-label="Teilen-Code"><button class="btn ghost sm" data-act="copyCode">Kopieren</button></div>`;
+    }
+    return "";
+  }
+
+  function rowHTML(it){
+    if (it.t === "note") return `<div class="note">${esc(it.text)}</div>`;
+    const stack = it.stack || it.t === "cta" || it.t === "actbtn" || it.t === "kv";
+    const label = it.l && !it.stack ? `<span class="row-label">${esc(it.l)}</span>` : (it.l && it.stack ? `<span class="row-label">${esc(it.l)}</span>` : "");
+    return `<div class="row${stack ? " stack" : ""}" ${it.dep ? `data-dep="${it.dep}"` : ""}>${label}<div class="row-ctrl">${ctrl(it)}</div></div>`;
+  }
+
+  let groups = [];
+  function render(){
+    const v = VIEWS.find(x => x.id === view), tabs = visibleTabs(v);
+    if (!tabs.some(t => t.id === tabOf[view])) tabOf[view] = tabs[0].id;
+    const t = tabs.find(x => x.id === tabOf[view]);
+    renderNav();
+    $("#viewTitle").textContent = v.label;
+    $("#viewSub").textContent = t.sub;
+    tabsEl.innerHTML = tabs.map(x => `<button class="tab" role="tab" data-tab="${x.id}" aria-selected="${x.id===t.id}" tabindex="${x.id===t.id?0:-1}">${x.label}</button>`).join("");
+    groups = t.cols.flat();
+    let gi = 0;
+    content.innerHTML = t.cols.map(col => `<div class="col">${col.map(g => {
+      const n = g.items.filter(i => i.t === "toggle").length, idx = gi++;
+      return `<section class="card"><div class="card-head"><span class="card-title">${g.title}</span>${n ? `<span class="card-count" data-count="${idx}"></span>` : ""}</div>${g.items.map(rowHTML).join("")}</section>`;
+    }).join("")}</div>`).join("");
+    content.scrollTop = 0;
+    syncControls();
+  }
+
+  function findItem(k){
+    for (const v of VIEWS) for (const t of v.tabs) for (const col of t.cols) for (const g of col) for (const it of g.items) if (it.k === k) return it;
+    return null;
+  }
+
+  const keyText = id => id === "__menu" ? S.menuKey : (S.binds[id] || "KEINE");
+  function syncControls(){
+    content.querySelectorAll(".sw[data-k]").forEach(el => el.setAttribute("aria-checked", !!S[el.dataset.k]));
+    content.querySelectorAll("input[type=range][data-k]").forEach(el => {
+      const it = findItem(el.dataset.k); el.value = S[it.k]; el.style.setProperty("--p", pct(it));
+      content.querySelector(`[data-val="${it.k}"]`).textContent = fmt(it, S[it.k]);
+    });
+    content.querySelectorAll(".dd-opt").forEach(el => el.setAttribute("aria-selected", String(S[el.dataset.k]) === el.dataset.v));
+    content.querySelectorAll("[data-ddl]").forEach(el => { const it = findItem(el.dataset.ddl); const o = optionsOf(it).find(o => o.v === S[it.k]); el.textContent = o ? o.l : "—"; });
+    content.querySelectorAll(".csw[data-k]").forEach(el => el.setAttribute("aria-selected", String(S[el.dataset.k]).toLowerCase() === el.dataset.v.toLowerCase()));
+    content.querySelectorAll(".cchip").forEach(el => el.style.setProperty("--c", S[el.dataset.color]));
+    content.querySelectorAll("[data-hex]").forEach(el => el.textContent = S[el.dataset.hex].toUpperCase());
+    content.querySelectorAll("input[type=color][data-k]").forEach(el => el.value = S[el.dataset.k]);
+    content.querySelectorAll(".star").forEach(el => el.classList.toggle("on", +el.dataset.star <= S.wanted));
+    content.querySelectorAll(".li[data-pick]").forEach(el => el.setAttribute("aria-pressed", String(S[el.dataset.pick]) === el.dataset.v));
+    content.querySelectorAll(".text-in[data-k]").forEach(el => { if (document.activeElement !== el) el.value = S[el.dataset.k]; });
+    content.querySelectorAll("[data-share]").forEach(el => el.value = shareCode());
+    content.querySelectorAll("[data-kv]").forEach(el => el.innerHTML = kvHTML(el.dataset.kv));
+    content.querySelectorAll(".kb[data-kb]").forEach(el => {
+      if (capturing === el.dataset.kb) return;
+      el.classList.remove("capture"); el.textContent = keyText(el.dataset.kb);
+      el.classList.toggle("set", el.dataset.kb === "__menu" || !!S.binds[el.dataset.kb]);
+    });
+    content.querySelectorAll(".row[data-dep]").forEach(r => { const off = !depOk(r.dataset.dep); r.classList.toggle("is-disabled", off); r.toggleAttribute("aria-disabled", off); });
+    groups.forEach((g, i) => {
+      const el = content.querySelector(`[data-count="${i}"]`); if (!el) return;
+      const ts = g.items.filter(x => x.t === "toggle"); el.textContent = `${ts.filter(x => S[x.k]).length}/${ts.length}`;
+    });
+    Object.entries(SECTION_KEYS).forEach(([id, keys]) => { const n = keys.filter(k => S[k]).length, el = document.querySelector(`[data-nb="${id}"]`); if (el) el.textContent = n || ""; });
+  }
+
+  /* ================= Status-Panel ================= */
+  const current = {model:"player_zero"};
+  const weatherName = v => (WEATHER.find(w => w[0] === v) || WEATHER[0])[1];
+  let gh = S.timeHour, gm = S.timeMinute, lastPlace = "Innenstadt";
+  function updateStatus(){
+    const hp = S.god ? 200 : S.health;
+    $("#spPlayer").classList.toggle("god", S.god);
+    $("#hpVal").textContent = S.god ? "∞" : `${hp} / 200`; $("#hpBar").style.width = (hp / 2) + "%";
+    $("#arVal").textContent = `${S.armor} / 100`; $("#arBar").style.width = S.armor + "%";
+    $("#spName").textContent = mLabel(current.model);
+    $("#spMode").textContent = S.god ? "Godmode aktiv" : S.semiGod ? "Semi-Godmode aktiv" : S.noclip ? "NoClip aktiv" : S.freecam ? "Freie Kamera" : S.invisible ? "Unsichtbar" : "Normal";
+    const w = S.neverWanted ? 0 : S.wanted;
+    $("#spStars").innerHTML = [1,2,3,4,5].map(n => `<span class="${n <= w ? "on" : ""}">★</span>`).join("") + `<em>${S.neverWanted ? "Nie gesucht" : w ? "Gesucht" : "Nicht gesucht"}</em>`;
+    if (S.timeOn){ gh = S.timeHour; gm = S.timeMinute; }
+    $("#spClock").textContent = pad(gh) + ":" + pad(gm);
+    $("#spFrozen").textContent = S.timeOn ? "FESTGELEGT" : "";
+    $("#spWeather").textContent = S.weatherOn ? weatherName(S.weather) : "Dynamisches Wetter";
+    $("#spPlace").textContent = lastPlace;
+    const active = Object.keys(LABELS).filter(k => S[k]);
+    $("#spCount").textContent = active.length;
+    $("#spActive").innerHTML = active.length ? active.map(k => `<span class="tag">${LABELS[k]}</span>`).join("") : `<span class="empty-tag">Keine aktiven Optionen</span>`;
+    const binds = Object.entries(S.binds);
+    $("#spBindsCard").style.display = S.keybindList ? "" : "none";
+    $("#spBindCount").textContent = binds.length;
+    $("#spBinds").innerHTML = binds.length ? binds.map(([id, k]) => `<div><span>${esc(BIND_NAMES[id] || id)}</span><kbd>${esc(k)}</kbd></div>`).join("") : `<span class="empty-tag">Keine Tasten zugewiesen</span>`;
+    $("#watermark").classList.toggle("on", S.watermark);
+    $("#wmText").textContent = `Story-Modus · ${pad(gh)}:${pad(gm)}`;
+  }
+
+  function log(msg){
+    const ul = $("#spLog"), li = document.createElement("li");
+    li.innerHTML = `<time>${new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit",second:"2-digit"})}</time><span>${esc(msg)}</span>`;
+    ul.prepend(li); while (ul.children.length > 14) ul.lastChild.remove();
+  }
+
+  function hexRgb(h){ const n = parseInt(h.slice(1),16); return `${n>>16&255},${n>>8&255},${n&255}`; }
+  function applyGlobal(){
+    const r = document.documentElement.style;
+    r.setProperty("--accent", S.accent); r.setProperty("--accent-rgb", hexRgb(S.accent)); r.setProperty("--glass-a", S.glassOpacity / 100);
+    document.body.classList.toggle("reduce", S.reduceMotion);
+    $("#app").classList.toggle("undocked", !S.dockPreview);
+    $("#sideScope").textContent = S.menuScope === "full" ? "Voll" : "Basis";
+    $("#sideKey").textContent = S.menuKey;
+    fit();
+  }
+  function updateDirty(){
+    const n = Object.keys(DEFAULTS).filter(k => !TRANSIENT.includes(k) && !same(S[k], saved[k])).length;
+    $("#dirty").classList.toggle("on", n > 0);
+    $("#dirtyText").textContent = n ? `${n} ungespeicherte Änderung${n > 1 ? "en" : ""}` : "Alle Änderungen übernommen";
+  }
+  function changed(rerender){ applyGlobal(); if (rerender) render(); else syncControls(); updateStatus(); updateDirty(); }
+
+  function set(k, v){
+    const prev = S[k];
+    S[k] = v;
+    if (k === "menuScope") return changed(true);
+    if (k === "vehCatFilter"){ refreshList("spawn"); }
+    if (k === "god" && v) S.semiGod = false;
+    if (k === "neverWanted" && v) S.wanted = 0;
+    if (typeof v === "boolean" && LABELS[k]) log(`${LABELS[k]} ${v ? "aktiviert" : "deaktiviert"}`);
+    if (k === "weather" && v !== prev) log(`Wetter: ${weatherName(v)}`);
+    if (k === "dmgMult") log(`Schaden: ${+v + 1}×`);
+    changed(false);
+  }
+  function refreshList(src){ const el = content.querySelector(`[data-list="${src}"]`); if (el) el.innerHTML = listHTML(src); }
+
+  /* ================= Aktionen ================= */
+  const setTime = (h, m) => { S.timeOn = true; S.timeHour = h; S.timeMinute = m; return `Uhrzeit: ${pad(h)}:${pad(m)}`; };
+  const teleport = (name, c) => { POS = c.slice(); lastPlace = name; return `Teleport: ${name} (${c.map(n => n.toFixed(1)).join(", ")})`; };
+  let audio;
+  function playSound(type){
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+      const cfg = {pop:["sine",620,180,.12], click:["square",1800,1200,.04], bell:["sine",880,870,.6], ping:["triangle",1320,1300,.25]}[type] || ["sine",600,200,.1];
+      o.type = cfg[0]; o.frequency.setValueAtTime(cfg[1], t); o.frequency.exponentialRampToValueAtTime(cfg[2], t + cfg[3]);
+      g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + cfg[3]);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + cfg[3] + .02);
+    } catch(e){}
+  }
+  const ACTIONS = {
+    clearTasks(){ return "Aktionen der Spielfigur abgebrochen"; },
+    kill(){ if (S.god) return "Godmode aktiv – Spielfigur stirbt nicht"; S.health = 0; return "Spielfigur gestorben"; },
+    revive(){ S.health = 200; return "Spielfigur wiederbelebt"; },
+    setHealth(){ return `Gesundheit gesetzt: ${S.god ? 200 : S.health}`; },
+    setArmor(){ return `Rüstung gesetzt: ${S.armor}`; },
+    changeModel(){ current.model = S.model; return `Modell gewechselt: ${mLabel(S.model)}`; },
+    restoreModel(){ current.model = "player_zero"; S.model = "player_zero"; return "Modell zurückgesetzt"; },
+    applyOutfit(){ const n = {standard:"Standard",rot:"Rot",blau:"Blau",gruen:"Grün",schwarz:"Schwarz",weiss:"Weiß"}[S.outfitStyle]; return `Outfit angewendet: ${n}`; },
+    clearWanted(){ S.wanted = 0; return "Fahndung gelöscht"; },
+    maxWanted(){ if (S.neverWanted) return "„Nie gesucht“ ist aktiv"; S.wanted = 5; return "Fahndungslevel 5"; },
+    repair(){ return "Fahrzeug repariert"; },
+    wash(){ return "Fahrzeug gewaschen"; },
+    engine(){ return "Motor gestartet"; },
+    maxVehicle(){ S.engineLevel = "4"; S.brakeLevel = "3"; S.transLevel = "3"; S.turbo = true; return "Fahrzeug voll ausgebaut"; },
+    setPlate(){ S.plate = plateClean(S.plate); return `Kennzeichen: ${S.plate || "—"}`; },
+    enterNear(){ const n = NEARBY.find(x => x[0] === S.nearSel); if (!n) return "Zuerst ein Fahrzeug wählen"; return n[2] === "Leer" ? `Eingestiegen: ${vName(n[0])}` : `${vName(n[0])} ist besetzt`; },
+    tpNear(){ const n = NEARBY.find(x => x[0] === S.nearSel); return n ? teleport(vName(n[0]), [POS[0] + n[1], POS[1], POS[2]]) : "Zuerst ein Fahrzeug wählen"; },
+    spawn(){ return `Fahrzeug gespawnt: ${vName(S.vehSel)}${S.spawnMax ? " (voll ausgebaut)" : ""}${S.spawnInside ? " · eingestiegen" : ""}`; },
+    spawnCustom(){ const m = S.customModel.trim().toLowerCase(); if (!m) return "Modellname eingeben"; S.customModel = ""; return `Eigenes Modell gespawnt: ${m}`; },
+    tune(){ const l = v => v === "0" ? "Serie" : "Stufe " + v; return `Tuning: Motor ${l(S.engineLevel)}, Bremsen ${l(S.brakeLevel)}, Getriebe ${l(S.transLevel)}${S.turbo ? ", Turbo" : ""}`; },
+    paint(){ return S.rainbow ? "Regenbogen-Lackierung aktiv" : `Lackierung ${S.vehColor.toUpperCase()} angewendet`; },
+    tpWaypoint(){ return teleport("Wegpunkt", [POS[0] + 420, POS[1] - 310, 30.2]); },
+    tpNearestVeh(){ return teleport("Nächstes Fahrzeug", [POS[0] + 18, POS[1] + 4, POS[2]]); },
+    addPlace(){
+      const near = S.customPlaces.find(p => p.c.every((v, i) => Math.abs(v - POS[i]) < 0.5));   // Bug 7: keine Dubletten
+      if (near){ S.place = near.id; render(); return `Ort existiert bereits: ${near.name}`; }
+      const n = S.customPlaces.length + 1, id = "custom" + Date.now();
+      S.customPlaces = [...S.customPlaces, {id, name:`Eigener Ort ${n}`, c:POS.slice()}]; S.place = id; render();
+      return `Ort gespeichert: Eigener Ort ${n}`;
+    },
+    removePlace(){
+      const p = S.customPlaces.find(x => x.id === S.place);
+      if (!p) return "Nur eigene Orte können entfernt werden";
+      S.customPlaces = S.customPlaces.filter(x => x.id !== p.id); S.place = DEFAULTS.place; render();
+      return `Ort entfernt: ${p.name}`;
+    },
+    tpPlace(){ const p = allPlaces().find(x => x[0] === S.place); return p ? teleport(p[1], p[2]) : "Ort wählen"; },
+    morning(){ return setTime(7, 0); }, noon(){ return setTime(12, 0); }, evening(){ return setTime(18, 0); }, night(){ return setTime(0, 0); },
+    giveAmmo(){ return `Munition erhalten: ${S.ammo}`; },
+    attClip(){ return "Erweitertes Magazin angebracht"; }, attLight(){ return "Taschenlampe angebracht"; },
+    attSupp(){ return "Schalldämpfer angebracht"; }, attNone(){ return "Alle Aufsätze entfernt"; },
+    previewSound(){ playSound(S.hitSound); return null; },
+    giveWeapon(){ return `Waffe erhalten: ${wName(S.weapon)}${S.maxAmmo ? " · volle Munition" : ""}${S.forceHand ? " · in der Hand" : ""}`; },
+    giveCustomWeapon(){ const w = S.customWeapon.trim().toUpperCase(); if (!w) return "Waffenname eingeben"; S.customWeapon = ""; return `Waffe erhalten: ${w}`; },
+    allWeapons(){ return `Alle ${WEAPONS.length} Waffen erhalten`; },
+    removeWeapons(){ return "Alle Waffen abgelegt"; },
+    cfgCreate(){
+      const name = S.cfgName.trim() || `Konfiguration ${configs().length + 1}`;
+      const list = configs(); const d = clone(S); TRANSIENT.forEach(k => delete d[k]);
+      list.push({name, date:new Date().toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"}), data:d});
+      localStorage.setItem(CFG_KEY, JSON.stringify(list)); S.cfgName = "";
+      const box = content.querySelector("[data-configs]"); if (box) box.innerHTML = configsHTML();
+      return `Konfiguration „${name}“ erstellt`;
+    },
+    copyCode(){ const c = shareCode(); (navigator.clipboard ? navigator.clipboard.writeText(c) : Promise.reject()).catch(() => {}); return "Teilen-Code kopiert"; },
+    cfgImportCode(){
+      try { const d = JSON.parse(decodeURIComponent(escape(atob(S.importCode.trim())))); applyData(d); S.importCode = ""; render(); return "Code importiert"; }
+      catch(e){ return "Ungültiger Code"; }
+    },
+    save(){ saved = clone(S); try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch(e){} return "Einstellungen übernommen"; },
+    reset(){ S = clone(saved); render(); return "Auf letzten Stand zurückgesetzt"; },
+    factory(){ S = clone(DEFAULTS); render(); return "Werkseinstellungen geladen"; },
+    export(){
+      const blob = new Blob([JSON.stringify(S, null, 2)], {type:"application/json"});
+      const a = Object.assign(document.createElement("a"), {href:URL.createObjectURL(blob), download:"echos-einzelspieler.json"});
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); return "Einstellungen exportiert";
+    },
+    import(){
+      const inp = Object.assign(document.createElement("input"), {type:"file", accept:"application/json"});
+      inp.onchange = () => inp.files[0] && inp.files[0].text().then(txt => {
+        try { applyData(JSON.parse(txt)); render(); updateStatus(); updateDirty(); toast("Datei importiert"); log("Datei importiert"); }
+        catch(err){ toast("Datei konnte nicht gelesen werden"); }
+      });
+      inp.click(); return null;
+    },
+    min(){ if (HOST) HOST.postMessage("min"); else return "Demo: Fenster bleibt sichtbar"; return null; },
+    close(){ if (HOST) HOST.postMessage("close"); else return "Demo: Schließen ist deaktiviert"; return null; }
+  };
+  function applyData(d){ coerce(d, S); clampAll(S); }
+  function runAction(a){
+    const fn = ACTIONS[a]; if (!fn) return;
+    const msg = fn();
+    if (msg){ toast(msg); if (!["min","close","copyCode"].includes(a)) log(msg); }
+    changed(false);
+  }
+
+  /* ================= Tastenbelegung ================= */
+  let capturing = null;
+  const KEYNAMES = {" ":"LEER", Control:"STRG", Shift:"SHIFT", Alt:"ALT", Insert:"EINFG", Delete:"ENTF", Home:"POS1", End:"ENDE",
+    PageUp:"BILD↑", PageDown:"BILD↓", ArrowUp:"↑", ArrowDown:"↓", ArrowLeft:"←", ArrowRight:"→", Tab:"TAB", CapsLock:"CAPS", Enter:"ENTER"};
+  const keyLabel = e => KEYNAMES[e.key] || (e.key.length === 1 ? e.key.toUpperCase() : e.key.toUpperCase());
+  function startCapture(el){
+    capturing = el.dataset.kb; el.textContent = "TASTE …"; el.classList.add("capture");
+  }
+  function finishCapture(e){
+    const id = capturing; capturing = null;
+    if (e.key === "Escape"){ syncControls(); return; }
+    if (id === "__menu"){
+      if (e.key === "Backspace" || e.key === "Delete"){ syncControls(); return; }
+      const k = keyLabel(e);
+      const b = Object.assign({}, S.binds);                       // Menü-Taste darf nicht doppelt als Funktion liegen
+      const taken = Object.keys(b).find(x => b[x] === k);
+      if (taken){ delete b[taken]; S.binds = b; toast(`${k}: Belegung von „${BIND_NAMES[taken] || taken}“ entfernt`); }
+      S.menuKey = k; log(`Menü-Taste: ${k}`); return changed(false);
+    }
+    const b = Object.assign({}, S.binds);
+    if (e.key === "Backspace" || e.key === "Delete"){ delete b[id]; log(`Taste entfernt: ${BIND_NAMES[id] || id}`); }
+    else {
+      const k = keyLabel(e);
+      if (k === S.menuKey){ toast(`${k} ist die Menü-Taste`); syncControls(); return; }   // Bug 4: Kollision mit Menü-Taste
+      const taken = Object.keys(b).find(x => b[x] === k && x !== id);
+      if (taken){ delete b[taken]; toast(`${k}: zuvor „${BIND_NAMES[taken] || taken}“ – jetzt neu vergeben`); }   // Bug 5: Hinweis statt stiller Übernahme
+      b[id] = k; log(`Taste ${k} → ${BIND_NAMES[id] || id}`);
+    }
+    S.binds = b; changed(false);
+  }
+
+  /* ================= Popover / Dropdown ================= */
+  function closePopovers(){
+    document.querySelectorAll(".dd-menu.open,.cpop.open").forEach(m => m.classList.remove("open"));
+    document.querySelectorAll(".dd-btn[aria-expanded=true]").forEach(b => b.setAttribute("aria-expanded","false"));
+  }
+  function openFlip(menu){
+    menu.classList.remove("up"); menu.classList.add("open");
+    const r = menu.getBoundingClientRect(), c = content.getBoundingClientRect();
+    if (r.bottom > c.bottom - 4) menu.classList.add("up");
+  }
+
+  /* ================= Events ================= */
+  document.addEventListener("click", e => {
+    const t = e.target.closest("button");
+    if (!e.target.closest(".dd-menu,.cpop,.dd-btn,.cchip")) closePopovers();
+    if (capturing && (!t || !t.matches(".kb"))) { capturing = null; syncControls(); }
+    if (!t) return;
+    if (t.matches(".nav-item")) { view = t.dataset.view; closePopovers(); render(); return; }
+    if (t.matches(".tab")) { tabOf[view] = t.dataset.tab; render(); tabsEl.querySelector(`[data-tab="${tabOf[view]}"]`).focus(); return; }
+    if (t.matches(".kb")) { if (capturing) { capturing = null; syncControls(); } startCapture(t); return; }
+    if (t.matches(".sw")) { set(t.dataset.k, !S[t.dataset.k]); return; }
+    if (t.matches(".dd-btn")) {
+      const menu = t.nextElementSibling, open = !menu.classList.contains("open");
+      closePopovers(); if (open){ t.setAttribute("aria-expanded","true"); openFlip(menu); (menu.querySelector('[aria-selected="true"]') || menu.firstElementChild).focus(); }
+      return;
+    }
+    if (t.matches(".dd-opt")) { const k = t.dataset.k; closePopovers(); set(k, t.dataset.v); content.querySelector(`[data-dd="${k}"]`)?.focus(); return; }
+    if (t.matches(".cchip")) { const pop = t.nextElementSibling, open = !pop.classList.contains("open"); closePopovers(); if (open) openFlip(pop); return; }
+    if (t.matches(".csw")) { set(t.dataset.k, t.dataset.v); return; }
+    if (t.matches(".star")) { const n = +t.dataset.star; set("wanted", S.wanted === n ? n - 1 : n); log(`Fahndungslevel: ${S.wanted}`); return; }
+    if (t.matches(".li[data-pick]")) { set(t.dataset.pick, t.dataset.v); return; }
+    if (t.dataset.cfgLoad !== undefined) { const c = configs()[+t.dataset.cfgLoad]; if (c){ applyData(c.data); render(); updateStatus(); updateDirty(); toast(`„${c.name}“ geladen`); log(`Konfiguration „${c.name}“ geladen`); } return; }
+    if (t.dataset.cfgDel !== undefined) {
+      const l = configs(), c = l[+t.dataset.cfgDel]; if (!c) return;
+      if (t.dataset.confirm !== "1"){ t.dataset.confirm = "1"; t.textContent = "Sicher?"; t.classList.add("danger"); setTimeout(() => { if (t.isConnected){ t.dataset.confirm = "0"; t.textContent = "Löschen"; } }, 2500); return; }
+      l.splice(+t.dataset.cfgDel, 1); localStorage.setItem(CFG_KEY, JSON.stringify(l)); content.querySelector("[data-configs]").innerHTML = configsHTML(); toast(`„${c.name}“ gelöscht`); return;
+    }
+    if (t.dataset.act) runAction(t.dataset.act);
+  });
+
+  document.addEventListener("input", e => {
+    const el = e.target;
+    if (el.matches("input[type=range][data-k]")) set(el.dataset.k, parseFloat(el.value));
+    else if (el.matches("input[type=color][data-k]")) set(el.dataset.k, el.value);
+    else if (el.matches("[data-filter]")) {
+      S[el.dataset.k] = el.value;
+      refreshList({modelFilter:"models", vehFilter:"spawn", weaponFilter:"weapons"}[el.dataset.k]); syncControls();
+    }
+    else if (el.matches(".text-in[data-k]")) {
+      if (el.classList.contains("plate")) { const p = el.selectionStart; S.plate = plateClean(el.value); el.value = S.plate; try { el.setSelectionRange(p, p); } catch(e){} }
+      else S[el.dataset.k] = el.value;
+      updateDirty();
+    }
+  });
+
+  document.addEventListener("keydown", e => {
+    if (capturing){ e.preventDefault(); finishCapture(e); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); runAction("save"); return; }
+    if (e.key === "Escape") { closePopovers(); return; }
+    const typing = e.target.matches("input, textarea");
+    if (e.key === "Enter" && typing){
+      const map = {plate:"setPlate", customModel:"spawnCustom", customWeapon:"giveCustomWeapon", cfgName:"cfgCreate", importCode:"cfgImportCode"};
+      const a = map[e.target.dataset.k]; if (a) runAction(a); return;
+    }
+    if (e.target.matches(".tab") && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+      const tabs = visibleTabs(VIEWS.find(x => x.id === view)), i = tabs.findIndex(x => x.id === tabOf[view]), n = tabs.length;
+      tabOf[view] = tabs[(i + (e.key === "ArrowRight" ? 1 : -1) + n) % n].id; render();
+      tabsEl.querySelector(`[data-tab="${tabOf[view]}"]`).focus(); e.preventDefault(); return;
+    }
+    if (e.target.matches(".dd-opt") && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      (e.key === "ArrowDown" ? e.target.nextElementSibling : e.target.previousElementSibling)?.focus(); e.preventDefault(); return;
+    }
+    // Zugewiesene Tasten auslösen (nicht beim Tippen, nicht mit Strg/Alt)
+    if (typing || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+    const k = keyLabel(e);
+    if (k === S.menuKey){ toast(`Menü-Taste ${k} gedrückt`); return; }
+    const id = Object.keys(S.binds).find(x => S.binds[x] === k);
+    if (!id) return;
+    e.preventDefault();
+    if (typeof DEFAULTS[id] === "boolean"){
+      const it = findItem(id);
+      if (it && it.dep && !depOk(it.dep)) { toast(`„${LABELS[id] || id}“ ist derzeit nicht verfügbar`); return; }   // Bug 3: Abhängigkeit auch per Taste beachten
+      set(id, !S[id]);
+    } else runAction(id);
+  });
+
+  function toast(msg){
+    if (!S.showNotifications) return;
+    const el = document.createElement("div");
+    el.className = "toast"; el.innerHTML = `<span class="dot"></span>${esc(msg)}`;
+    const box = $("#toasts");
+    while (box.children.length >= 4) box.firstChild.remove();     // Bug 9: höchstens 4 gleichzeitig
+    box.appendChild(el);
+    setTimeout(() => { el.style.transition = "opacity .3s"; el.style.opacity = "0"; setTimeout(() => el.remove(), 300); }, 2200);
+  }
+
+  setInterval(() => {
+    if (S.timeOn) return;
+    gm += 1; if (gm >= 60){ gm = 0; gh = (gh + 1) % 24; }
+    $("#spClock").textContent = pad(gh) + ":" + pad(gm);
+    $("#wmText").textContent = `Story-Modus · ${pad(gh)}:${pad(gm)}`;
+  }, 1000);
+
+  function fit(){
+    const w = S.dockPreview ? 950 + 12 + 320 : 950;
+    const s = Math.min(1, (innerWidth - 40) / w, (innerHeight - 40) / 650);
+    $("#app").style.transform = `translate(-50%,-50%) scale(${s})`;
+  }
+  addEventListener("resize", fit);
+
+  clampAll(saved); clampAll(S);              // Bug 2: beim Start Werte außerhalb des Bereichs begradigen
+  current.model = S.model;                    // Bug 19: zuletzt gewähltes Modell übernehmen
+  if (!S.showIntro) $("#intro").remove(); else setTimeout(() => $("#intro")?.remove(), 1900);
+  applyGlobal(); render(); updateStatus(); updateDirty();
+  log("Menü geöffnet · Story-Modus");
+})();
+</script>
+</body>
+</html>
