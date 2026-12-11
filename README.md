@@ -2,7 +2,7 @@
 
 # ECHOS
 
-**Ein dunkles Glas-Violett-Menü als eigenständige Windows-App.**
+**GTA MOD MENU Design Template**
 
 Eine aufgeräumte Oberfläche im Stil eines Story-Modus-Trainers –
 als Design-Demo und Menü-Vorlage, ohne jede Verbindung zu einem Spiel.
